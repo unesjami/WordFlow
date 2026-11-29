@@ -191,7 +191,7 @@
 /* Profile: consistent geometry, inline identity editing and readable learning analytics. */
 .wf-profile-grid{display:grid;gap:14px;min-width:0;background:transparent!important}
 .wf-profile-hero{display:flex;align-items:center;gap:16px;min-height:108px;background:linear-gradient(110deg,var(--surface),var(--soft))}
-.wf-profile-avatar{width:66px;height:66px;flex:none;display:grid;place-items:center;border-radius:22px;background:#146464;color:#fff;font-weight:700;font-size:25px;letter-spacing:-.04em}
+.wf-profile-avatar{width:66px;height:66px;flex:none;display:grid;place-items:center;border-radius:22px;background:var(--wf-primary-color,#146464);color:#fff;font-weight:700;font-size:25px;letter-spacing:-.04em}
 .wf-profile-identity{display:grid;gap:5px;flex:1;min-width:0}
 .wf-profile-name{display:flex;align-items:center;gap:10px;text-align:left;justify-self:start;max-width:100%;border-radius:8px;padding:4px 6px;margin-left:-6px;transition:background .15s}
 .wf-profile-name strong{font-size:23px;letter-spacing:-.035em;overflow-wrap:anywhere;min-width:0}
@@ -1079,3 +1079,19 @@ body{min-width:0}
 /* Brand title on mobile Word Studio; preserve desktop and other page titles. */
 .wf-mobile-workspace-title{display:none}
 @media(max-width:760px){.wf-desktop-workspace-title{display:none}.wf-mobile-workspace-title{display:inline}}
+
+/* Full-contrast vocabulary translations across all accent palettes. */
+.wf-library-panel .wf-entry-persian>span{color:light-dark(#000000,#ffffff)}
+/* Profile photo: account-scoped, device-local and theme-aware. */
+.wf-avatar-editor{position:relative;flex:none;display:grid;justify-items:center;align-self:center;gap:2px}
+.wf-avatar-editor input[hidden]{display:none}
+.wf-profile-avatar.wf-avatar-picker{position:relative;overflow:visible;padding:0;border:0;cursor:pointer;transition:background-color .18s ease}
+.wf-avatar-picker>img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.wf-avatar-edit-mark{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;width:25px;height:25px;border:2px solid var(--surface);border-radius:50%;background:var(--wf-primary-color);color:#fff}
+.wf-avatar-remove{display:grid;place-items:center;width:32px;height:28px;border:0;border-radius:8px;color:var(--muted);background:transparent}
+.wf-avatar-remove:hover{color:light-dark(#a63b3b,#ffb0aa);background:var(--soft)}
+.wf-avatar-message{position:absolute;top:100%;left:0;z-index:4;width:max-content;max-width:min(230px,70vw);padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--accent);font-size:11px;line-height:1.4;pointer-events:none}
+.wf-avatar-message[data-error=true]{color:light-dark(#a63b3b,#ffb0aa)}
+.wf-avatar-picker:focus-visible,.wf-avatar-remove:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(pointer:coarse){.wf-avatar-remove{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.wf-profile-avatar.wf-avatar-picker{transition:none}}
