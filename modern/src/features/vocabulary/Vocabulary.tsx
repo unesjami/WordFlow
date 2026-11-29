@@ -1,6 +1,6 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
-import {captureDust,playDust} from './dust';
+import {captureDust,captureUndoDust,playDust} from './dust';
 import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,ArrowRightLeft,Trash2,Settings,Check,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
 import {metrics} from '../profile/analytics';
 import type {FormEvent,CSSProperties} from 'react';
@@ -49,6 +49,9 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
 
  const [undos,setUndos]=useState<{id:string;word:Word;index:number;expires:number}[]>([]);
  const [undoNow,setUndoNow]=useState(()=>Date.now());
+ const undoStackRef=useRef<HTMLDivElement>(null);
+ const undoDustCleanup=useRef(new Set<()=>void>());
+ useEffect(()=>()=>{undoDustCleanup.current.forEach(stop=>stop());undoDustCleanup.current.clear();},[userId]);
  const [undoHover,setUndoHover]=useState(false);
  const [undoKeyboard,setUndoKeyboard]=useState(false);
  const [undoExpanded,setUndoExpanded]=useState(false);
@@ -133,10 +136,29 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
 
  useEffect(()=>{
   if(!undos.length)return;
-  const tick=()=>{const now=Date.now();setUndoNow(now);setUndos(items=>{const remaining=items.filter(item=>item.expires>now);return remaining.length===items.length?items:remaining;});};
+  const tick=()=>{
+   const now=Date.now();
+   if(!reduceMotion&&!document.hidden){
+    const cards=undoStackRef.current?.querySelectorAll<HTMLElement>('.wf-undo-stack-card[data-expires]');
+    cards?.forEach(card=>{
+     if(Number(card.dataset.expires)>now||card.dataset.dissolving)return;
+     try{
+      const dust=captureUndoDust(card);
+      if(!dust?.particles.length)return;
+      const stop=playDust(dust,null,95);
+      card.dataset.dissolving='true';card.style.visibility='hidden';
+      const cleanups=undoDustCleanup.current;
+      let timeout:number;
+      const cleanup=()=>{window.clearTimeout(timeout);stop();cleanups.delete(cleanup);};
+      cleanups.add(cleanup);timeout=window.setTimeout(cleanup,800);
+     }catch{/* Expiration always works even when visual effects are unavailable. */}
+    });
+   }
+   setUndoNow(now);setUndos(items=>{const remaining=items.filter(item=>item.expires>now);return remaining.length===items.length?items:remaining;});
+  };
   const timer=window.setInterval(tick,250);
   return()=>window.clearInterval(timer);
- },[undos.length>0]);
+ },[undos.length>0,reduceMotion]);
  async function deleteEntry(index:number,row:HTMLElement|null){
   const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;
   const word=local.words[index];if(!word)return;
@@ -150,7 +172,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     try{stopDeletionEffect.current=playDust(dust,scroll);}catch{/* Deletion was already saved. */}
    }
    const now=Date.now();setUndoNow(now);
-   setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),word,index,expires:now+5000}]);
+   setUndos(items=>[...items,{id:crypto.randomUUID(),word,index,expires:now+5000}]);
   }
  }
  async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||translationRequest.current||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
@@ -241,8 +263,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading"><h3 id="wf-library-title">My Collection</h3><div className="wf-segments" role="group" aria-label="Vocabulary collection">{(['active','kept','sentences'] as const).map(id=><button key={id} aria-pressed={filter===id} onClick={()=>{if(filter!==id){stopSpeech();setFilter(id);}}}>{id==='active'?'Words':id==='kept'?'Learned':'Sentences'}</button>)}</div></div>
  {collectionList}
  </section></>}
- </motion.div></section><AnimatePresence>{undos.length>0&&<motion.div key="undo-stack" className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} initial={{opacity:0,y:12,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:6,scale:.98}} transition={{type:"spring",stiffness:480,damping:36,mass:.65}} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">
- <motion.div layout className="wf-undo-stack-list" style={{'--undo-count':undos.length} as CSSProperties} transition={{layout:{duration:reduceMotion?0:.28,ease:[.22,1,.36,1]}}}><AnimatePresence initial={false} mode="popLayout">{undos.map((item,i)=>{const remaining=Math.max(0,Math.min(5000,item.expires-undoNow)),depth=undos.length-1-i,hidden=!undoOpen&&depth>0;return <motion.div layout="position" key={item.id} className="wf-undo-toast wf-undo-stack-card" data-covered={hidden} style={{'--undo-depth':depth,zIndex:i+1} as CSSProperties} initial={{opacity:0,y:reduceMotion?0:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reduceMotion?0:5}} transition={{duration:reduceMotion?0:.18,layout:{duration:reduceMotion?0:.28,ease:[.22,1,.36,1]}}}>
+ </motion.div></section><AnimatePresence>{undos.length>0&&<motion.div key="undo-stack" ref={undoStackRef} className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} initial={{opacity:0,y:12,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:6,scale:.98}} transition={{type:"spring",stiffness:480,damping:36,mass:.65}} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">
+ <motion.div layout className="wf-undo-stack-list" style={{'--undo-count':undos.length} as CSSProperties} transition={{layout:{duration:reduceMotion?0:.28,ease:[.22,1,.36,1]}}}><AnimatePresence initial={false} mode="popLayout">{undos.map((item,i)=>{const remaining=Math.max(0,Math.min(5000,item.expires-undoNow)),depth=undos.length-1-i,hidden=!undoOpen&&depth>0;return <motion.div layout="position" key={item.id} className="wf-undo-toast wf-undo-stack-card" data-expires={item.expires} data-covered={hidden} style={{'--undo-depth':depth,zIndex:i+1} as CSSProperties} initial={{opacity:0,y:reduceMotion?0:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reduceMotion?0:5}} transition={{duration:reduceMotion?0:.18,layout:{duration:reduceMotion?0:.28,ease:[.22,1,.36,1]}}}>
  <div className="wf-undo-description"><span role="status">{entryKind(item.word)==='sentence'?'Sentence deleted':'Word deleted'}</span></div>
  <button type="button" tabIndex={hidden?-1:0} disabled={hidden||busy||blocked||translating} aria-label={"Undo deletion of "+item.word.en} onClick={()=>void restoreEntry(item.id)}>Undo</button>
  <span className="wf-undo-count" aria-hidden="true"><svg viewBox="0 0 28 28" className="wf-undo-ring"><circle cx="14" cy="14" r="11" className="wf-undo-ring-bg"/><circle cx="14" cy="14" r="11" pathLength="1" strokeDasharray="1" strokeDashoffset={1-remaining/5000} className="wf-undo-ring-fg"/></svg><span>{Math.ceil(remaining/1000)}</span></span>

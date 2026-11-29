@@ -25,17 +25,62 @@ export function captureDust(row:HTMLElement):DustSnapshot|null{
  if(particles.length>650){const stride=Math.ceil(particles.length/650);return {left:box.left,top:box.top,width,height,particles:particles.filter((_,i)=>i%stride===0)};}
  return {left:box.left,top:box.top,width,height,particles};
 }
-export function playDust(snapshot:DustSnapshot,scroll:HTMLElement):()=>void{
+// Reconstruct the small toast surface at native CSS pixel resolution. No DOM
+// screenshot library, remote assets or additional dependency are required.
+export function captureUndoDust(card:HTMLElement):DustSnapshot|null{
+ const box=card.getBoundingClientRect(),style=getComputedStyle(card);
+ if(!box.width||!box.height||style.visibility==='hidden'||style.display==='none')return null;
+ const parent=card.parentElement;
+ const area=parent?.getBoundingClientRect();
+ const expanded=card.closest('.wf-undo-stack')?.getAttribute('data-expanded')==='true';
+ const next=card.nextElementSibling?.getBoundingClientRect();
+ const covered=card.dataset.covered==='true';
+ const top=Math.max(box.top,expanded&&area?area.top:0);
+ const bottom=Math.min(box.bottom,expanded&&area?area.bottom:window.innerHeight,covered&&next?next.top:Infinity);
+ const visibleHeight=Math.floor(bottom-top);
+ const width=Math.ceil(box.width),height=Math.ceil(box.height);
+ if(visibleHeight<2||width*height>30000)return null;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ const radius=Math.min(height/2,parseFloat(style.borderTopLeftRadius)||11);
+ ctx.beginPath();ctx.roundRect(.5,.5,width-1,height-1,radius);
+ ctx.fillStyle=style.backgroundColor;ctx.fill();
+ ctx.strokeStyle=style.borderTopColor;ctx.lineWidth=1;ctx.stroke();
+ if(!covered){
+  for(const el of card.querySelectorAll<HTMLElement>('.wf-undo-description [role="status"],button,.wf-undo-count>span')){
+   const bounds=el.getBoundingClientRect(),textStyle=getComputedStyle(el);
+   if(!bounds.width||textStyle.visibility==='hidden')continue;
+   ctx.font=textStyle.fontWeight+' '+textStyle.fontSize+' '+textStyle.fontFamily;
+   ctx.textBaseline='middle';ctx.fillStyle=textStyle.color;
+   ctx.textAlign='center';ctx.fillText(el.textContent??'',bounds.left-box.left+bounds.width/2,bounds.top-box.top+bounds.height/2);
+  }
+  const ring=card.querySelector<HTMLElement>('.wf-undo-ring');
+  if(ring){
+   const bounds=ring.getBoundingClientRect(),track=ring.querySelector('.wf-undo-ring-bg');
+   ctx.beginPath();ctx.arc(bounds.left-box.left+bounds.width/2,bounds.top-box.top+bounds.height/2,bounds.width*11/28,0,Math.PI*2);
+   ctx.lineWidth=1.7;ctx.strokeStyle=track?getComputedStyle(track).stroke:style.borderTopColor;ctx.stroke();
+  }
+ }
+ const pixels=ctx.getImageData(0,0,width,height).data,particles:Particle[]=[];
+ const yStart=Math.max(0,Math.floor(top-box.top)),yEnd=Math.min(height,Math.ceil(bottom-box.top));
+ const step=Math.max(2,Math.ceil(Math.sqrt(width*visibleHeight/650)));
+ for(let y=yStart;y<yEnd;y+=step)for(let x=0;x<width;x+=step){
+  const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
+  particles.push({x,y:y-yStart,vx:-20-Math.random()*75,vy:(Math.random()-.5)*80,delay:x/width*.10+Math.random()*.06,life:.28+Math.random()*.26,size:step*(.75+Math.random()*.4),color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
+ }
+ return {left:box.left,top:box.top+yStart,width,height:visibleHeight,particles};
+}
+export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60):()=>void{
  if(!snapshot.particles.length||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{};
  const pad=36,canvas=document.createElement('canvas'),w=snapshot.width+pad*2,h=snapshot.height+pad*2;
- const left=snapshot.left-pad,top=snapshot.top-pad,clip=scroll.getBoundingClientRect();
+ const left=snapshot.left-pad,top=snapshot.top-pad,clip=scroll?.getBoundingClientRect()??{top:0,left:0,right:window.innerWidth,bottom:window.innerHeight};
  canvas.width=w;canvas.height=h;
- Object.assign(canvas.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px',pointerEvents:'none',zIndex:'60',clipPath:'inset('+Math.max(0,clip.top-top)+'px '+Math.max(0,left+w-clip.right)+'px '+Math.max(0,top+h-clip.bottom)+'px '+Math.max(0,clip.left-left)+'px)'});
+ Object.assign(canvas.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px',pointerEvents:'none',zIndex:String(zIndex),clipPath:'inset('+Math.max(0,clip.top-top)+'px '+Math.max(0,left+w-clip.right)+'px '+Math.max(0,top+h-clip.bottom)+'px '+Math.max(0,clip.left-left)+'px)'});
  canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(!ctx)return ()=>{};
  document.body.append(canvas);let frame=0,stopped=false;const start=performance.now();
- const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.remove();scroll.removeEventListener('scroll',stop);window.removeEventListener('resize',stop);document.removeEventListener('visibilitychange',stop);};
- scroll.addEventListener('scroll',stop,{passive:true});window.addEventListener('resize',stop,{passive:true});document.addEventListener('visibilitychange',stop);
- const draw=(now:number)=>{if(stopped||!scroll.isConnected){stop();return;}const elapsed=(now-start)/1000;ctx.clearRect(0,0,w,h);let alive=false;
+ const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.remove();scroll?.removeEventListener('scroll',stop);window.removeEventListener('resize',stop);document.removeEventListener('visibilitychange',stop);};
+ scroll?.addEventListener('scroll',stop,{passive:true});window.addEventListener('resize',stop,{passive:true});document.addEventListener('visibilitychange',stop);
+ const draw=(now:number)=>{if(stopped||(scroll&&!scroll.isConnected)){stop();return;}const elapsed=(now-start)/1000;ctx.clearRect(0,0,w,h);let alive=false;
  for(const p of snapshot.particles){const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;alive=true;ctx.globalAlpha=1-f*f;ctx.fillStyle=p.color;ctx.fillRect(pad+p.x+p.vx*t*t,pad+p.y+p.vy*t-20*t*t,p.size,p.size);}
  if(alive)frame=requestAnimationFrame(draw);else stop();};frame=requestAnimationFrame(draw);return stop;
 }
