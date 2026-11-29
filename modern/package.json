@@ -16,7 +16,8 @@
     "@supabase/supabase-js": "2.49.4",
     "recharts": "3.1.2",
     "motion": "12.23.12",
-    "lucide-react": "0.468.0"
+    "lucide-react": "0.468.0",
+    "fflate": "0.8.2"
   },
   "devDependencies": {
     "@types/react": "19.1.10",

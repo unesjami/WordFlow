@@ -46,6 +46,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const undoOpen=undos.length>1&&(undoHover||undoKeyboard||undoExpanded);
  useEffect(()=>{if(undos.length<2)setUndoExpanded(false);if(!undos.length){setUndoHover(false);setUndoKeyboard(false);}},[undos.length]);
  const [busy,setBusy]=useState(false);
+ const [exporting,setExporting]=useState(false);
+ const exportLock=useRef(false);
  const [blocked,setBlocked]=useState(false);
  const [error,setError]=useState('');
 
@@ -129,7 +131,19 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  async function deleteEntry(index:number){const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;const word=local.words[index];if(!word)return;stopSpeech();if(await persist(removeWord(local.words,index),'Deleted.')){const now=Date.now();setUndoNow(now);setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),word,index,expires:now+5000}]);}}
  async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||translationRequest.current||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
- function exportLocal(){const local=snapshot.current;if(!local)return;const url=URL.createObjectURL(new Blob([JSON.stringify({words:local.words,revision:local.revision},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wordflow-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async function exportLocal(){
+  const local=snapshot.current;if(!local||exportLock.current)return;
+  exportLock.current=true;setExporting(true);setError('');
+  try{
+   const {buildVocabularyExcel}=await import('../../services/exportExcel');
+   const bytes=buildVocabularyExcel(local.words);
+   const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='WordFlow-Vocabulary-'+new Date().toISOString().slice(0,10)+'.xlsx';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }catch{setError('Could not export Excel. Please try again.');}
+  finally{exportLock.current=false;setExporting(false);}
+ }
  const nav=[{id:'vocabulary',label:'Word Studio',Icon:BookOpen},{id:'learn',label:'Learn',Icon:Brain},{id:'profile',label:'Profile',Icon:UserRound},{id:'settings',label:'Settings',Icon:Settings}] as const;
  const studyWords=useMemo(()=>learningWords(words??[]),[words]);
  const stats=useMemo(()=>metrics(studyWords),[studyWords,view]);
@@ -183,7 +197,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.03}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><BookOpen size={25}/></span><div><h3>Data & sync</h3></div></header>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" role="status">{syncStatus}</span></div>
- <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null} onClick={exportLocal}><Download size={16}/>Export</button></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null||exporting} aria-busy={exporting} onClick={()=>void exportLocal()}>{exporting?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Download size={16}/>} {exporting?'Exporting…':'Export Excel'}</button></div>
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
