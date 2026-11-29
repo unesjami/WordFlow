@@ -1073,3 +1073,7 @@ body{min-width:0}
  .wf-signed-in .wf-mobile-nav{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
  .wf-signed-in .wf-mobile-nav button{min-height:48px;gap:2px}
 }
+
+/* Brand title on mobile Word Studio; preserve desktop and other page titles. */
+.wf-mobile-workspace-title{display:none}
+@media(max-width:760px){.wf-desktop-workspace-title{display:none}.wf-mobile-workspace-title{display:inline}}
