@@ -977,6 +977,9 @@ body{min-width:0}
  .wf-mobile-brand{display:block;width:32px;height:32px;flex:none;border-radius:9px}
  .wf-signed-in .wf-page{display:flex;flex-direction:column;flex:1 1 0;min-height:0;width:100%;min-width:0;max-width:none;gap:16px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));margin:0}
  .wf-signed-in .wf-page>*{flex:none;min-width:0}
+ .wf-signed-in .wf-page.wf-vocabulary-page{overflow:hidden;gap:12px;padding-bottom:10px}
+ .wf-signed-in .wf-vocabulary-page>.wf-translator{flex:0 0 auto}
+ .wf-signed-in .wf-vocabulary-page .wf-library-heading{flex:0 0 auto}
  .wf-signed-in .wf-inline-feedback:not(:empty){padding:0 16px;width:100%;margin:0}
  .wf-mobile-nav{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;align-items:stretch;z-index:30;background:var(--surface);border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent);padding:8px max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));min-width:0}
  .wf-mobile-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:58px;padding:0 2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:600;line-height:1.3;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .18s ease}
@@ -990,12 +993,12 @@ body{min-width:0}
  .wf-signed-in .wf-translator .wf-translate-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0}
  .wf-signed-in .wf-translator .wf-translate-form textarea{width:100%;min-width:0;min-height:76px;max-height:150px;padding:14px 15px;font-size:16px;line-height:1.5;border-radius:15px}
  .wf-signed-in .wf-translator .wf-translate-button{width:100%;min-width:0;min-height:48px;border-radius:13px;font-size:14px}
- .wf-signed-in .wf-panel.wf-library-panel{display:flex;flex:none;flex-direction:column;width:100%;min-width:0;overflow:visible;border-radius:17px;padding:14px 12px 4px;box-shadow:none}
+ .wf-signed-in .wf-panel.wf-library-panel{display:flex;flex:1 1 0;flex-direction:column;width:100%;min-width:0;min-height:0;max-height:none;overflow:hidden;background:var(--surface);border-radius:17px;padding:14px 12px 4px;box-shadow:none}
  .wf-library-panel .wf-library-heading{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:0 0 8px}
  .wf-library-panel .wf-library-heading h3{font-size:17px;padding:0 4px}
  .wf-library-panel .wf-segments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;padding:3px;gap:3px;border-radius:12px}
  .wf-library-panel .wf-segments button{min-height:40px;font-size:12px;padding:4px;white-space:normal}
- .wf-signed-in .wf-library-scroll{flex:none;max-height:none;min-height:0;height:auto;overflow:visible;overscroll-behavior:auto;scrollbar-gutter:auto;padding:0}
+ .wf-signed-in .wf-library-scroll{flex:1 1 0;max-height:none;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:auto;padding:0}
  .wf-library-panel .wf-entry{--entry-control:44px;--entry-gap:0px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2px;row-gap:0;align-items:center;padding:8px 2px;contain-intrinsic-size:auto 104px}
  .wf-library-panel .wf-entry:last-child{padding-bottom:8px}
  .wf-library-panel .wf-entry-text{display:contents}
@@ -1057,4 +1060,16 @@ body{min-width:0}
  .wf-signed-in .wf-settings-grid{--settings-control-width:126px;--settings-row-gap:5px}
  .wf-signed-in .wf-settings-grid .wf-setting-card{padding-inline:10px}
  .wf-signed-in .wf-profile-metric{padding:9px;gap:6px}
+}
+
+/* Keep the composer and bottom navigation usable when the mobile keyboard reduces height. */
+@media(max-width:760px) and (max-height:540px){
+ .wf-signed-in .wf-vocabulary-page .wf-translator .wf-translate-form{grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px}
+ .wf-signed-in .wf-vocabulary-page .wf-translator .wf-translate-form textarea{min-height:48px;max-height:72px;padding:10px 12px}
+ .wf-signed-in .wf-vocabulary-page .wf-translator .wf-translate-button{width:auto;min-width:94px;padding-inline:12px}
+ .wf-signed-in .wf-toolbar{padding-block-start:calc(8px + env(safe-area-inset-top,0px));padding-block-end:8px}
+ .wf-signed-in .wf-vocabulary-page .wf-library-panel{padding-top:8px}
+ .wf-signed-in .wf-vocabulary-page .wf-library-heading{gap:6px;margin-bottom:4px}
+ .wf-signed-in .wf-mobile-nav{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ .wf-signed-in .wf-mobile-nav button{min-height:48px;gap:2px}
 }
