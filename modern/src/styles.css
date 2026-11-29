@@ -999,19 +999,21 @@ body{min-width:0}
  .wf-library-panel .wf-segments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;padding:3px;gap:3px;border-radius:12px}
  .wf-library-panel .wf-segments button{min-height:40px;font-size:12px;padding:4px;white-space:normal}
  .wf-signed-in .wf-library-scroll{flex:1 1 0;max-height:none;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:auto;padding:0}
- .wf-library-panel .wf-entry{--entry-control:44px;--entry-gap:0px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2px;row-gap:0;align-items:center;padding:2px 0;contain-intrinsic-size:auto 93px}
- .wf-library-panel .wf-entry:last-child{padding-bottom:2px}
- .wf-library-panel .wf-entry-text{display:contents}
- .wf-library-panel .wf-entry-english{grid-row:1;grid-column:1/-1;display:grid;grid-template-columns:44px 44px minmax(0,1fr);gap:0;align-items:center;padding:0}
- .wf-library-panel .wf-entry-english>span{grid-column:3;grid-row:1;font-size:15px;line-height:1.4;padding:2px 4px;font-weight:650;overflow-wrap:anywhere}
+ /* Fit the English and Persian groups on one line whenever their natural widths fit.
+    Wrap whole language groups only when space runs out; long text can wrap inside a group. */
+ .wf-library-panel .wf-entry{--entry-control:30px;--entry-gap:0px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2px;row-gap:0;align-items:center;padding:3px 0;contain-intrinsic-size:auto 51px}
+ .wf-library-panel .wf-entry:last-child{padding-bottom:3px}
+ .wf-library-panel .wf-entry-text{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0}
+ .wf-library-panel .wf-entry-line.wf-entry-english{display:grid;flex:1 1 max-content;min-width:0;max-width:100%;grid-template-columns:var(--entry-control) var(--entry-control) minmax(0,1fr);gap:0;align-items:center;padding:0}
+ .wf-library-panel .wf-entry-english>span{grid-column:3;grid-row:1;font-size:15px;line-height:1.4;padding:2px 2px;font-weight:650;overflow-wrap:anywhere}
  .wf-library-panel .wf-entry-english>.wf-pronounce{grid-column:1;grid-row:1}
  .wf-library-panel .wf-entry-english>.wf-entry-copy{grid-column:2;grid-row:1}
- .wf-library-panel .wf-entry-persian{grid-row:2;grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;padding:0;gap:0}
- .wf-library-panel .wf-entry-persian>span{font-size:14px;line-height:1.5;text-align:right;padding:2px 4px;color:var(--muted);overflow-wrap:anywhere}
- .wf-library-panel .wf-entry-actions{grid-row:2;grid-column:2;display:flex;gap:0;align-items:center;align-self:center;justify-content:flex-end;justify-self:end}
- .wf-library-panel .wf-entry-icon,.wf-library-panel .wf-entry-english>.wf-pronounce{width:44px;height:44px;min-width:44px;min-height:44px;touch-action:manipulation}
- .wf-library-panel .wf-entry-example{grid-row:3;grid-column:1/-1;padding:2px 4px 4px 88px;margin:0;font-size:13px}
- .wf-library-panel .wf-placeholder-row{min-height:93px}
+ .wf-library-panel .wf-entry-persian{display:grid;flex:1 1 max-content;min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr) var(--entry-control);align-items:center;padding:0;gap:0}
+ .wf-library-panel .wf-entry-persian>span{font-size:14px;line-height:1.5;text-align:right;padding:2px 2px;color:var(--muted);overflow-wrap:anywhere}
+ .wf-library-panel .wf-entry-actions{display:flex;gap:0;align-items:center;align-self:end;justify-content:flex-end;justify-self:end}
+ .wf-library-panel .wf-entry-icon,.wf-library-panel .wf-entry-english>.wf-pronounce{width:var(--entry-control);height:44px;min-width:var(--entry-control);min-height:44px;padding:0;touch-action:manipulation;flex:none}
+ .wf-library-panel .wf-entry-example{flex:0 0 100%;min-width:0;padding:2px 4px 4px calc(2 * var(--entry-control));margin:0;font-size:13px;overflow-wrap:anywhere}
+ .wf-library-panel .wf-placeholder-row{min-height:51px}
  /* Settings: stacked, quiet surfaces and controls sized for touch. */
  .wf-signed-in .wf-settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;--settings-control-height:46px;--settings-control-width:136px;--settings-icon-column:28px;--settings-row-gap:8px}
  .wf-signed-in .wf-settings-grid .wf-setting-card{grid-column:1;min-width:0;padding:0 14px;border-radius:17px;background:color-mix(in srgb,var(--surface) 62%,var(--bg));border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:none}
