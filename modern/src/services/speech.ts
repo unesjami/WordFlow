@@ -10,9 +10,9 @@ let request=0;let timer:ReturnType<typeof setTimeout>|undefined;let active:Speec
 const quality=/natural|neural|premium|enhanced|google.*english/i;
 const unwanted=/compact|espeak|robot|microsoft david|microsoft mark|google uk english male/i;
 export function preferredVoices(voices:SpeechSynthesisVoice[]){
- return voices.filter(v=>/^en(?:-|$)/i.test(v.lang)&&quality.test(v.name)&&!unwanted.test(v.name)).sort((a,b)=>score(b)-score(a));
+ return voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>score(b)-score(a));
 }
-function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(/^en-us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
+function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(quality.test(v.name)?80:0)+(unwanted.test(v.name)?-60:0)+(/^en[-_]us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
 export function stopSpeech(){request++;clearTimeout(timer);lookup?.abort();lookup=null;if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null;}active=null;publish('idle',null);if(typeof window!=='undefined')window.speechSynthesis?.cancel();}
 if(typeof window!=='undefined')window.speechSynthesis?.getVoices();
 async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]>{
@@ -31,12 +31,14 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
  stopSpeech();const id=request;publish('loading',key);
  const synth=window.speechSynthesis;
  const fail=()=>{if(id!==request)return;stopSpeech();onError('Audio temporarily unavailable');};
- const fastFallback=!!synth&&preferredVoices(synth.getVoices()).length>0;
- const deadline=Date.now()+(fastFallback?1500:3500);
+ let browserTried=false,recordedTried=false;
  const recorded=async()=>{
   if(id!==request)return;
+  if(recordedTried){fail();return;}recordedTried=true;
+  if(!/^[a-z]+(?:['’-][a-z]+)*$/i.test(value)){if(!browserTried)browser();else fail();return;}
+  const deadline=Date.now()+4500;
   publish('loading',key);const controller=new AbortController();lookup=controller;
-  const timeout=setTimeout(()=>controller.abort(),fastFallback?650:1500);
+  const timeout=setTimeout(()=>controller.abort(),1800);
   let candidates:string[]=[];
   const known=successfulAudio.get(value.toLowerCase());
   try{candidates=known?[known,...(urls.get(value.toLowerCase())??[]).filter(u=>u!==known)]:await dictionaryAudio(value,controller.signal);}catch{}finally{clearTimeout(timeout);if(lookup===controller)lookup=null;}
@@ -44,7 +46,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   const remembered=successfulAudio.get(value.toLowerCase());if(remembered)candidates=[remembered,...candidates.filter(u=>u!==remembered)];
   const playNext=()=>{
    if(id!==request)return;
-   const url=candidates.shift();if(!url||Date.now()>=deadline){browser();return;}
+   const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
    const player=new Audio(url);audio=player;
    const current=()=>id===request&&audio===player;
    const fallback=()=>{if(!current())return;clearTimeout(timer);audio=null;player.pause();player.removeAttribute('src');player.load();playNext();};
@@ -55,16 +57,34 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   };playNext();
  };
  const browser=()=>{
- if(!synth||typeof SpeechSynthesisUtterance==='undefined'){fail();return;}
- if(synth.paused)synth.resume();
- const start=()=>{if(id!==request)return;const voices=preferredVoices(synth.getVoices());const remembered=successfulVoice.get(value);if(remembered)voices.sort((a,b)=>Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered));let index=0;
- function play(){if(id!==request)return;const voice=voices[index++];if(!voice){fail();return;}const utterance=new SpeechSynthesisUtterance(value);utterance.lang=voice.lang;utterance.voice=voice;utterance.rate=.96;utterance.pitch=1;active=utterance;
- const current=()=>id===request&&active===utterance;
- const fallback=()=>{if(!current())return;clearTimeout(timer);active=null;publish('loading',key);synth.cancel();play();};
- utterance.onstart=()=>{if(current()){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};utterance.onend=()=>{if(current()){clearTimeout(timer);active=null;publish('idle',null);}};utterance.onerror=fallback;timer=setTimeout(fallback,1200);
- try{synth.speak(utterance);}catch{fallback();}
- }play();};
- if(synth.getVoices().length)start();else timer=setTimeout(start,200);
+  if(id!==request)return;
+  if(browserTried){fail();return;}browserTried=true;
+  const fallbackRecorded=()=>{if(!recordedTried)void recorded();else fail();};
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){fallbackRecorded();return;}
+  try{if(synth.paused)synth.resume();}catch{}
+  const voices=preferredVoices(synth.getVoices());
+  const remembered=successfulVoice.get(value);
+  if(remembered)voices.sort((a,b)=>Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered));
+  // The implicit English voice also works when the initial voice list is empty.
+  const choices:(SpeechSynthesisVoice|undefined)[]=[...voices.slice(0,3),undefined];
+  let index=0;
+  function play(){
+   if(id!==request)return;
+   if(index>=choices.length){fallbackRecorded();return;}
+   const voice=choices[index++],utterance=new SpeechSynthesisUtterance(value);
+   utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
+   utterance.rate=.96;utterance.pitch=1;active=utterance;
+   const current=()=>id===request&&active===utterance;
+   let started=false;
+   const fallback=()=>{if(!current())return;clearTimeout(timer);active=null;try{synth.cancel();}catch{}publish('loading',key);play();};
+   utterance.onstart=()=>{if(current()){started=true;if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};
+   utterance.onend=()=>{if(current()){clearTimeout(timer);active=null;publish('idle',null);}};
+   utterance.onerror=()=>{if(!started)fallback();else if(current()){stopSpeech();onError('Audio interrupted. Tap to retry.');}};
+   timer=setTimeout(fallback,2500);
+   // Invoke directly in the click handler, before any asynchronous network lookup.
+   try{synth.speak(utterance);}catch{fallback();}
+  }
+  play();
  };
- if(successfulVoice.has(value)&&!successfulAudio.has(value.toLowerCase()))browser();else void recorded();
+ if(synth&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();
 }
