@@ -1126,14 +1126,7 @@ body{min-width:0}
 .wf-library-panel .wf-entry[data-dissolving=true]{visibility:hidden;pointer-events:none;min-height:0;overflow:hidden;content-visibility:visible;contain-intrinsic-size:none;transition:none}
 .wf-library-scroll:has(.wf-entry[data-dissolving=true]){overflow-anchor:none}
 
-/* Two collection tabs; learning status lives on each individual word. */
-.wf-library-panel .wf-collection-heading{display:flex;flex-direction:column;align-items:stretch;gap:6px}
-.wf-collection-heading-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-width:0}
-.wf-library-panel .wf-collection-heading-row .wf-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:auto}
-.wf-learned-help{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:600;line-height:1.4;margin:0;padding:2px 0 4px}
-.wf-learned-help svg{flex:none;color:var(--accent)}
-.wf-library-panel .wf-entry-check[data-learned=true]{color:var(--accent)}
-.wf-library-panel .wf-entry-check[data-learned=true] svg circle{fill:var(--wf-primary-color);stroke:var(--wf-primary-color)}
-.wf-library-panel .wf-entry-check[data-learned=true] svg path{stroke:#fff}
-.wf-learned-label{display:inline-block;margin-inline-start:8px;color:var(--accent);font-family:inherit;font-size:10px;font-weight:650;white-space:nowrap;vertical-align:baseline}
-@media(max-width:760px){.wf-collection-heading-row{flex-direction:column;align-items:stretch;gap:8px}.wf-library-panel .wf-collection-heading-row .wf-segments{width:100%}.wf-learned-help{padding-inline:4px}.wf-learned-label{margin-inline-start:5px}}
+/* Unified Vocabulary: one delete action and no category/status controls. */
+.wf-library-panel .wf-entry-actions{display:grid;grid-template-columns:var(--entry-control);grid-auto-columns:var(--entry-control);gap:0}
+.wf-library-panel .wf-entry-delete{grid-column:1}
+@media(max-width:760px){.wf-library-panel .wf-entry-actions{display:flex;align-items:center;justify-self:end}}

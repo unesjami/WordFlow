@@ -8,9 +8,3 @@ export function removeWord(words:Word[],index:number):Word[]{if(!Number.isIntege
 // The displayed word reference stays stable across earlier queued removals,
 // even for two entries with identical text and timestamps.
 export function removeWordReference(words:Word[],word:Word):{words:Word[];index:number}|null{const index=words.indexOf(word);return index<0?null:{words:removeWord(words,index),index};}
-
-export type CollectionTab='words'|'sentences';
-// Learned and unlearned words always remain in the same collection.
-export function matchesCollection(kind:'word'|'sentence',tab:CollectionTab):boolean{
- return tab==='sentences'?kind==='sentence':kind==='word';
-}
