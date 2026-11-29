@@ -889,3 +889,16 @@ body{min-width:0}
 .wf-pronounce[data-phase="playing"] svg.wf-pronounce-wave path:nth-child(3){animation-delay:.18s}
 @keyframes wf-speaker-wave{0%,100%{opacity:.3}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.wf-pronounce[data-phase="playing"] svg.wf-pronounce-wave path{animation:none}}
+
+/* Startup uses the workspace silhouette, never a floating session-check card. */
+.wf-shell>.wf-startup{display:grid;grid-template-columns:200px minmax(0,1fr);height:100dvh;width:100%;min-height:0;gap:0;background:var(--bg);overflow:hidden}
+.wf-startup-rail{background:light-dark(var(--wf-primary-color,#146464),var(--wf-rail-dark,#103e3d));padding:20px 16px;display:flex;flex-direction:column;gap:24px}
+.wf-startup-content{padding:28px 36px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.wf-startup i{display:block;border-radius:8px;background:color-mix(in srgb,var(--ink) 8%,transparent);height:16px}
+.wf-startup-rail i{background:rgba(255,255,255,.12);height:24px;width:76%}
+.wf-startup-content>i:first-child{width:124px;height:24px}
+.wf-startup-content>i:nth-child(2){height:50px;width:100%}
+.wf-startup-list{border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:14px;padding:22px;display:grid;gap:26px}
+.wf-startup-list i{height:18px;width:100%}
+.wf-startup-retry{grid-column:1/-1;align-self:center;justify-self:center;max-width:360px;padding:24px;display:grid;gap:12px;text-align:center}
+@media(max-width:760px){.wf-shell>.wf-startup{grid-template-columns:1fr;grid-template-rows:1fr 62px}.wf-startup-rail{grid-row:2;flex-direction:row;padding:12px;gap:12px}.wf-startup-content{grid-row:1;padding:18px 14px}.wf-startup-list{padding:16px}}
