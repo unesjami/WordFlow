@@ -1,6 +1,6 @@
 // Pixel-derived text dissolution, independently implemented for the browser.
 type Particle={x:number;y:number;vx:number;vy:number;delay:number;life:number;size:number;color:string};
-export type DustSnapshot={left:number;top:number;width:number;height:number;particles:Particle[]};
+export type DustSnapshot={left:number;top:number;width:number;height:number;particles:Particle[];surface?:boolean};
 export function captureDust(row:HTMLElement):DustSnapshot|null{
  const box=row.getBoundingClientRect(),width=Math.ceil(box.width),height=Math.ceil(box.height);
  if(!width||!height||width*height>400000)return null;
@@ -63,12 +63,12 @@ export function captureUndoDust(card:HTMLElement):DustSnapshot|null{
  }
  const pixels=ctx.getImageData(0,0,width,height).data,particles:Particle[]=[];
  const yStart=Math.max(0,Math.floor(top-box.top)),yEnd=Math.min(height,Math.ceil(bottom-box.top));
- const step=Math.max(2,Math.ceil(Math.sqrt(width*visibleHeight/650)));
+ const step=Math.max(2,Math.ceil(Math.sqrt(width*visibleHeight/3200)));
  for(let y=yStart;y<yEnd;y+=step)for(let x=0;x<width;x+=step){
   const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
-  particles.push({x,y:y-yStart,vx:-20-Math.random()*75,vy:(Math.random()-.5)*80,delay:x/width*.10+Math.random()*.06,life:.28+Math.random()*.26,size:step*(.75+Math.random()*.4),color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
+  particles.push({x,y:y-yStart,vx:-24-Math.random()*100,vy:(Math.random()-.5)*100,delay:x/width*.12+Math.random()*.08,life:.30+Math.random()*.30,size:step,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
  }
- return {left:box.left,top:box.top+yStart,width,height:visibleHeight,particles};
+ return {left:box.left,top:box.top+yStart,width,height:visibleHeight,particles,surface:true};
 }
 export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60):()=>void{
  if(!snapshot.particles.length||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{};
@@ -81,6 +81,6 @@ export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60
  const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.remove();scroll?.removeEventListener('scroll',stop);window.removeEventListener('resize',stop);document.removeEventListener('visibilitychange',stop);};
  scroll?.addEventListener('scroll',stop,{passive:true});window.addEventListener('resize',stop,{passive:true});document.addEventListener('visibilitychange',stop);
  const draw=(now:number)=>{if(stopped||(scroll&&!scroll.isConnected)){stop();return;}const elapsed=(now-start)/1000;ctx.clearRect(0,0,w,h);let alive=false;
- for(const p of snapshot.particles){const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;alive=true;ctx.globalAlpha=1-f*f;ctx.fillStyle=p.color;ctx.fillRect(pad+p.x+p.vx*t*t,pad+p.y+p.vy*t-20*t*t,p.size,p.size);}
- if(alive)frame=requestAnimationFrame(draw);else stop();};frame=requestAnimationFrame(draw);return stop;
+ for(const p of snapshot.particles){const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;alive=true;ctx.globalAlpha=1-f*f;ctx.fillStyle=p.color;const size=snapshot.surface?p.size*Math.max(.3,1-f*.7):p.size;ctx.fillRect(pad+p.x+p.vx*t*t,pad+p.y+p.vy*t-20*t*t,size,size);}
+ if(alive)frame=requestAnimationFrame(draw);else stop();};draw(start);return stop;
 }
