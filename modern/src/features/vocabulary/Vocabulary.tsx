@@ -154,25 +154,32 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const filtered=useMemo(()=>entries.filter(({word,kind})=>filter==='sentences'?kind==='sentence':kind==='word'&&(filter==='kept'?word.kept:!word.kept)),[entries,filter]);
  const railRef=useRef<HTMLElement>(null);
  const indicatorRef=useRef<HTMLSpanElement>(null);
+ const indicatorGeometry=useRef<{x:number;y:number;width:number;height:number;view:WorkspaceView}|null>(null);
  useLayoutEffect(()=>{
   const rail=railRef.current,indicator=indicatorRef.current;
   if(!rail||!indicator)return;
-  const update=()=>{
+  const update=(allowMotion:boolean)=>{
    const active=rail.querySelector<HTMLElement>('.wf-nav-button[aria-current="page"]');
    if(!active)return;
-   // Read geometry once per layout change; only the indicator transform animates.
-   const x=active.offsetLeft,y=active.offsetTop;
-   indicator.style.width=active.offsetWidth+'px';
-   indicator.style.height=active.offsetHeight+'px';
+   const x=active.offsetLeft,y=active.offsetTop,width=active.offsetWidth,height=active.offsetHeight;
+   if(!width||!height)return;
+   const previous=indicatorGeometry.current;
+   if(previous&&previous.x===x&&previous.y===y&&previous.width===width&&previous.height===height&&previous.view===view)return;
+   const animate=!!previous&&previous.view!==view&&allowMotion&&!reduceMotion;
+   indicator.dataset.slide=animate?'true':'false';
+   indicator.style.width=width+'px';
+   indicator.style.height=height+'px';
    indicator.style.transform='translate3d('+x+'px,'+y+'px,0)';
    indicator.style.visibility='visible';
+   indicatorGeometry.current={x,y,width,height,view};
   };
-  update();
-  const observer=new ResizeObserver(update);
+  // On first paint and resize, snap to the measured tab; animate actual navigation only.
+  update(true);
+  const observer=new ResizeObserver(()=>update(false));
   observer.observe(rail);
   rail.querySelectorAll('.wf-nav-button').forEach(button=>observer.observe(button));
   return()=>observer.disconnect();
- },[view,collapsed,railHover]);
+ },[view,collapsed,railHover,reduceMotion]);
  const pageRef=useRef<HTMLDivElement>(null);
  const sourceRef=useRef<HTMLTextAreaElement>(null);
  const refocusSource=useRef(false);
