@@ -1130,3 +1130,13 @@ body{min-width:0}
 .wf-library-panel .wf-entry-actions{display:grid;grid-template-columns:var(--entry-control);grid-auto-columns:var(--entry-control);gap:0}
 .wf-library-panel .wf-entry-delete{grid-column:1}
 @media(max-width:760px){.wf-library-panel .wf-entry-actions{display:flex;align-items:center;justify-self:end}}
+
+/* A numeric review counter, independent of the navigation indicator geometry. */
+.wf-memorize-count{display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:2;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#d92d38;color:#fff;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;pointer-events:none}
+@media(min-width:761px){
+ .wf-sidebar .wf-nav-button:has(.wf-memorize-count) .wf-nav-label{max-width:calc(var(--wf-rail-width) - 86px)}
+ .wf-sidebar .wf-nav-button .wf-memorize-count{top:4px;right:12px}
+ .wf-workspace[data-sidebar-collapsed=true] .wf-sidebar .wf-nav-button:has(.wf-memorize-count) .wf-nav-label{max-width:0}
+ .wf-workspace[data-sidebar-collapsed=true] .wf-sidebar .wf-nav-button .wf-memorize-count{top:2px;right:5px}
+}
+@media(max-width:760px){.wf-mobile-nav-icon{position:relative}.wf-mobile-nav-icon .wf-memorize-count{top:-2px;right:0}}

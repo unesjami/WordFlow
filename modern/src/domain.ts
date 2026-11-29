@@ -28,3 +28,14 @@ export function classifyText(text:string):'word'|'sentence' {
 // Re-evaluate legacy automatic classifications without changing stored content.
 export function entryKind(w:Word):'word'|'sentence'{return classifyText(w.en);}
 export function learningWords(words:Word[]){return words.filter(w=>entryKind(w)==='word');}
+
+// Review availability is shared by the navigation counter, dashboard and queue.
+export function isDueForReview(word:Word,now:number):boolean{return !word.review||word.review.due<=now;}
+export function reviewAvailability(words:readonly Word[],now:number):{count:number;nextDue:number|null}{
+ let count=0,nextDue:number|null=null;
+ for(const word of words){
+  if(isDueForReview(word,now))count++;
+  else if(word.review&&Number.isFinite(word.review.due)&&(nextDue===null||word.review.due<nextDue))nextDue=word.review.due;
+ }
+ return {count,nextDue};
+}
