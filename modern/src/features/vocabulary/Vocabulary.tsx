@@ -2,7 +2,6 @@ import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'r
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
 import {captureDust,captureUndoDust,playDust} from './dust';
 import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,Trash2,Settings,Check,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
-import {metrics} from '../profile/analytics';
 import type {FormEvent,CSSProperties} from 'react';
 import type {Word} from '../../domain';
 import {classifyText,entryKind} from '../../domain';
@@ -10,14 +9,14 @@ import {useReviewCount} from '../learning/useReviewCount';
 import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../services/navigation';
 import type {User} from '@supabase/supabase-js';
 import {recordActivity} from '../profile/analytics';
+import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
 import {saveWord,removeWordReference} from './model';
 import {translate,detectLanguage} from '../../services/translation';
 import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
-const ReviewPanel=lazy(()=>import('../learning/ReviewPanel').then(module=>({default:module.ReviewPanel})));
-const PracticePanel=lazy(()=>import('../learning/PracticePanel').then(module=>({default:module.PracticePanel})));
+const MemorizePanel=lazy(()=>import('../learning/MemorizePanel').then(module=>({default:module.MemorizePanel})));
 const Profile=lazy(()=>import('../profile/Profile').then(module=>({default:module.Profile})));
 
 export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;user:User;theme:'system'|'light'|'dark';setTheme:(theme:'system'|'light'|'dark')=>void;signOut:()=>Promise<void>}){
@@ -33,7 +32,6 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  useEffect(()=>{const value=palettes.some(p=>p.id===accent)?accent:'teal';document.documentElement.dataset.accent=value;try{localStorage.setItem('wf-color-theme',value);}catch{}},[accent]);
  const [collapsed,setCollapsed]=useState(()=>{try{return localStorage.getItem('wf-sidebar-collapsed')==='1';}catch{return false;}});
  useEffect(()=>{try{localStorage.setItem('wf-sidebar-collapsed',collapsed?'1':'0');}catch{}},[collapsed]);
- const [learnMode,setLearnMode]=useState<'review'|'practice'|'cards'>('review');
  const [words,setWords]=useState<Word[]|null>(null);
  const [loadFailed,setLoadFailed]=useState(false);
  const snapshot=useRef<Snapshot|null>(null);
@@ -48,8 +46,6 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   deletionScope.current++;
   return()=>{deletionScope.current++;deletionEffects.current.forEach(stop=>stop());deletionEffects.current.clear();};
  },[view,userId,reduceMotion]);
- const [cardIndex,setCardIndex]=useState(0);
- const [cardReveal,setCardReveal]=useState(false);
 
  const [undos,setUndos]=useState<{id:string;word:Word;index:number;expires:number}[]>([]);
  const [undoNow,setUndoNow]=useState(()=>Date.now());
@@ -120,7 +116,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
       try{
        await storeLocal(remote,cached.version);
        if(generation.current!==current)return;
-       publish(remote);setRemoteEpoch(n=>n+1);setCardIndex(0);setCardReveal(false);
+       publish(remote);setRemoteEpoch(n=>n+1);
       }finally{if(generation.current===current){locked.current=false;setBusy(false);}}
      });
     }catch{/* The cached collection remains available on network or cross-tab conflicts. */}
@@ -247,6 +243,13 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    }
   }
  }
+ async function saveMemorizeReview(word:Word,review:Review){
+  const local=snapshot.current;
+  if(!local||locked.current||blocked||translationRequest.current||!local.words.includes(word))return false;
+  const ok=await persist(local.words.map(item=>item===word?{...item,review}:item),'Review saved.');
+  if(ok)recordActivity(userId,'review',review.interval>0);
+  return ok;
+ }
  async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||translationRequest.current||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
  async function exportLocal(){
@@ -266,8 +269,6 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const studyWords=useMemo(()=>words??[],[words]);
  const reviewCount=useReviewCount(studyWords);
  const memorizeLabel=reviewCount>0?'Memorize, '+reviewCount+' items ready for review':'Memorize';
- const stats=useMemo(()=>view==='learn'?metrics(studyWords):null,[studyWords,view]);
- const cards=studyWords;const currentCard=cards[Math.min(cardIndex,Math.max(0,cards.length-1))];
  const entries=useMemo(()=>view==='vocabulary'?(words??[]).map(word=>{let rowKey=rowKeys.current.get(word);if(!rowKey){rowKey=crypto.randomUUID();rowKeys.current.set(word,rowKey);}return {word,rowKey,kind:word.example?entryKind(word):undefined};}).sort((a,b)=>b.word.timestamp-a.word.timestamp):[],[words,view]);
  const railRef=useRef<HTMLElement>(null);
  const indicatorRef=useRef<HTMLSpanElement>(null);
@@ -314,7 +315,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <div className="wf-toolbar"><div><h2 id="workspace-title">{view==='vocabulary'?<><span className="wf-desktop-workspace-title">Word Studio</span><span className="wf-mobile-workspace-title">WordFlow</span></>:nav.find(n=>n.id===view)?.label}</h2></div><img className="wf-mobile-brand" src="./icon.svg" alt="" width="32" height="32"/></div>
  <div className="wf-inline-feedback" aria-live="polite">{error&&<div role="alert" className="wf-inline-error"><span>{error}</span><button type="button" aria-label="Dismiss error" title="Dismiss" onClick={()=>setError('')}><X size={16}/></button></div>}</div>
  <motion.div ref={pageRef} key={view} className={"wf-page"+(view==="vocabulary"?" wf-vocabulary-page":"")} initial={{opacity:.92}} animate={{opacity:1}} transition={{duration:.15,ease:"easeOut"}}>
- {words===null&&(view==='learn'||view==='profile')?<p role="status">{error?'Vocabulary unavailable':'Loading vocabulary…'}</p>:view==='learn'?<><div className="wf-learn-overview"><div><strong>{reviewCount}</strong><span>Due for review</span></div><div><strong>{stats?.words??0}</strong><span>Saved items</span></div><div><strong>{stats?.reviewed??0}</strong><span>Reviewed</span></div></div><div className="wf-segments" aria-label="Learning mode">{(['review','practice','cards'] as const).map(mode=><button key={mode} aria-pressed={learnMode===mode} onClick={()=>{stopSpeech();setLearnMode(mode);setCardIndex(0);setCardReveal(false);}}>{mode==='review'?'Review':mode==='practice'?'Practice':'Flashcards'}</button>)}</div><motion.div key={learnMode} initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.15}}><Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading learning tools">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}>{learnMode==='review'?<ReviewPanel key={reload+':'+remoteEpoch} words={words??[]} disabled={busy||blocked||translating} save={async next=>{if(translationRequest.current)return false;const changed=next.find((w,i)=>w.review!==words?.[i]?.review);const ok=await persist(next,'Review saved.');if(ok&&changed?.review)recordActivity(userId,'review',changed.review.interval>0);return ok;}}/>:learnMode==='practice'?<PracticePanel key={reload+':'+remoteEpoch} words={studyWords} onActivity={correct=>recordActivity(userId,'practice',correct)}/>:<div className="wf-panel"><div className="grid gap-3">{currentCard?<><p className="text-center text-sm">{Math.min(cardIndex+1,cards.length)} / {cards.length}</p><motion.button key={currentCard.timestamp+String(cardReveal)} type="button" className="wf-study-card" initial={{opacity:0,scale:.98}} animate={{opacity:1,scale:1}} onClick={()=>setCardReveal(v=>!v)}><strong className="text-3xl" dir="auto">{cardReveal?currentCard.fa:currentCard.en}</strong><span className="text-xs opacity-70">{cardReveal?"Tap to hide":"Tap to reveal"}</span></motion.button><div className="flex justify-center gap-2"><button className="wf-action" aria-label="Previous card" disabled={cardIndex===0} onClick={()=>{setCardIndex(i=>Math.max(0,i-1));setCardReveal(false);}}><ChevronLeft size={18}/></button><PronounceButton text={currentCard.en} onError={setError} label="Pronounce card"/><button className="wf-action" aria-label="Next card" disabled={cardIndex>=cards.length-1} onClick={()=>{setCardIndex(i=>i+1);setCardReveal(false);}}><ChevronRight size={18}/></button></div></>:<p className="wf-empty">No active cards.</p>}</div></div>}</Suspense></motion.div></>: view==='profile'?<Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading profile">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}><Profile user={user} words={studyWords}/></Suspense>:view==='settings'?<div className="wf-settings-grid">
+ {words===null&&(view==='learn'||view==='profile')?<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{loadFailed?<button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}>Retry</button>:[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>:view==='learn'?<Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading Memorize">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}><MemorizePanel key={reload+':'+remoteEpoch} words={studyWords} readyCount={reviewCount} disabled={busy||blocked||translating} saveReview={saveMemorizeReview} onActivity={correct=>recordActivity(userId,'practice',correct)} onAdd={()=>{stopSpeech();setView('vocabulary');}} onError={setError}/></Suspense>: view==='profile'?<Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading profile">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}><Profile user={user} words={studyWords}/></Suspense>:view==='settings'?<div className="wf-settings-grid">
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><Sun size={25}/></span><div><h3>App preferences</h3></div></header>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Monitor size={21}/></span><div className="wf-setting-copy"><strong>Appearance</strong></div><div className="wf-theme-compact" role="group" aria-label="Appearance">{([{value:"light",Icon:Sun,label:"Light"},{value:"dark",Icon:Moon,label:"Dark"},{value:"system",Icon:Monitor,label:"Device"}] as const).map(({value,Icon,label})=><button key={value} type="button" title={label} aria-label={label} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{theme===value&&<motion.span layoutId="wf-settings-theme-thumb" className="wf-theme-thumb" transition={{type:'spring',stiffness:450,damping:38}}/>}<Icon size={17}/></button>)}</div></div>
