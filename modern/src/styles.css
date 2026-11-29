@@ -1110,3 +1110,15 @@ body{min-width:0}
 .wf-profile-inline-action:disabled{opacity:.45}
 @media(max-width:600px){.wf-profile-inline-name{--profile-name-size:19px}}
 @media(pointer:coarse){.wf-profile-inline-action{position:relative}.wf-profile-inline-action::before{content:"";position:absolute;inset:-7px -9px}}
+
+/* The hidden text measures the name; the overlay input never contributes its
+   default intrinsic width. Draw the edit boundary outside the unchanged text. */
+.wf-profile-inline-name{grid-template-columns:minmax(0,max-content) 30px;gap:9px}
+.wf-profile-name-slot{position:relative}
+.wf-signed-in .wf-page .wf-profile-name-slot input.wf-profile-inline-input{position:absolute;inset:0;width:100%;min-width:0;max-width:100%;height:100%;border-radius:0}
+.wf-profile-inline-name[data-editing=true] .wf-profile-name-slot::after{content:"";position:absolute;inset:-3px -5px;border:1px solid var(--accent);border-radius:6px;pointer-events:none}
+.wf-profile-inline-action{width:30px;height:30px;transition:color .16s ease,background-color .16s ease}
+.wf-profile-inline-name[data-editing=true] .wf-profile-inline-action{background:var(--wf-primary-color);color:#fff}
+.wf-profile-inline-name[data-editing=true] .wf-profile-inline-action svg{width:19px;height:19px;stroke-width:2.5}
+.wf-profile-inline-name[data-editing=true] .wf-profile-inline-action:hover:not(:disabled){background:var(--wf-primary-hover);color:#fff}
+@media(prefers-reduced-motion:reduce){.wf-profile-inline-action{transition:none}}
