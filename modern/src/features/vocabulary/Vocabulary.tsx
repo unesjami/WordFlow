@@ -5,6 +5,7 @@ import {metrics} from '../profile/analytics';
 import type {FormEvent,CSSProperties} from 'react';
 import type {Word} from '../../domain';
 import {classifyText,entryKind,learningWords} from '../../domain';
+import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../services/navigation';
 import type {User} from '@supabase/supabase-js';
 import {recordActivity} from '../profile/analytics';
 import {openWorkspace,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
@@ -22,7 +23,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [copied,setCopied]=useState<Record<string,number>>({});
  const copyTimers=useRef(new Map<string,ReturnType<typeof setTimeout>>());
  useEffect(()=>()=>{copyTimers.current.forEach(clearTimeout);copyTimers.current.clear();},[userId]);
- const [view,setView]=useState<'vocabulary'|'learn'|'profile'|'settings'>('vocabulary');
+ const [view,setView]=useState<WorkspaceView>(()=>readWorkspaceView(userId));
+ useLayoutEffect(()=>{writeWorkspaceView(userId,view);},[userId,view]);
  const [railHover,setRailHover]=useState(false);
  const palettes=[{id:'teal',name:'Teal',color:'#146464'},{id:'blue',name:'Blue',color:'#2563eb'},{id:'violet',name:'Violet',color:'#7c3aed'},{id:'slate',name:'Slate',color:'#475569'},{id:'amber',name:'Amber',color:'#b77920'}] as const;
  const [accent,setAccent]=useState(()=>{try{const saved=localStorage.getItem('wf-color-theme');return saved==='green'?'slate':saved==='rose'?'amber':palettes.some(p=>p.id===saved)?saved!:'teal';}catch{return 'teal';}});
