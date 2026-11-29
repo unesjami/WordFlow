@@ -41,10 +41,10 @@ async function preparePilcrow(){
   const file='pilcrow-rounded-700-'+declarations.length+'.woff2';
   await saveFont(file,url);
   const range=body.match(/unicode-range:\s*([^;]+);/i)?.[1];
-  declarations.push("@font-face{font-family:'Pilcrow Rounded';font-style:normal;font-weight:700;font-display:swap;src:url('./"+file+"') format('woff2');"+(range?'unicode-range:'+range+';':'')+"}");
+  declarations.push("@font-face{font-family:'Pilcrow Rounded';font-style:normal;font-weight:700;font-display:block;src:url('./"+file+"') format('woff2');"+(range?'unicode-range:'+range+';':'')+"}");
  }
  if(!declarations.length)throw Error('No Pilcrow Rounded WOFF2 face found in Fontshare CSS');
  return declarations.join('\n');
 }
 const [pilcrow]=await Promise.all([preparePilcrow(),saveFont('mikhak-variable.woff2',mikhak)]);
-await writeFile(resolve(folder,'fonts.css'),pilcrow+"\n@font-face{font-family:'Mikhak';font-style:normal;font-weight:100 900;font-display:swap;src:url('./mikhak-variable.woff2') format('woff2');}\n");
+await writeFile(resolve(folder,'fonts.css'),pilcrow+"\n@font-face{font-family:'Mikhak';font-style:normal;font-weight:100 900;font-display:block;src:url('./mikhak-variable.woff2') format('woff2');}\n");
