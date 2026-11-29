@@ -1,5 +1,6 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
+import {captureDust,playDust} from './dust';
 import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,ArrowRightLeft,Trash2,Settings,Check,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
 import {metrics} from '../profile/analytics';
 import type {FormEvent,CSSProperties} from 'react';
@@ -37,6 +38,12 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const snapshot=useRef<Snapshot|null>(null);
  const [syncStatus,setSyncStatus]=useState('Loading');
  const [filter,setFilter]=useState<'active'|'kept'|'sentences'>('active');
+ const stopDeletionEffect=useRef<(()=>void)|null>(null);
+ const deletionScope=useRef(0);
+ useLayoutEffect(()=>{
+  deletionScope.current++;
+  return()=>{deletionScope.current++;stopDeletionEffect.current?.();stopDeletionEffect.current=null;};
+ },[view,filter,userId,reduceMotion]);
  const [cardIndex,setCardIndex]=useState(0);
  const [cardReveal,setCardReveal]=useState(false);
 
@@ -130,7 +137,22 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const timer=window.setInterval(tick,250);
   return()=>window.clearInterval(timer);
  },[undos.length>0]);
- async function deleteEntry(index:number){const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;const word=local.words[index];if(!word)return;stopSpeech();if(await persist(removeWord(local.words,index),'Deleted.')){const now=Date.now();setUndoNow(now);setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),word,index,expires:now+5000}]);}}
+ async function deleteEntry(index:number,row:HTMLElement|null){
+  const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;
+  const word=local.words[index];if(!word)return;
+  const scope=deletionScope.current,scroll=row?.closest<HTMLElement>('.wf-library-scroll');
+  let dust:ReturnType<typeof captureDust>=null;
+  stopDeletionEffect.current?.();stopDeletionEffect.current=null;
+  if(row&&scroll&&!reduceMotion)try{dust=captureDust(row);}catch{/* Visual feedback must never block deletion. */}
+  stopSpeech();
+  if(await persist(removeWord(local.words,index),'Deleted.')){
+   if(dust&&scroll?.isConnected&&deletionScope.current===scope&&!document.hidden){
+    try{stopDeletionEffect.current=playDust(dust,scroll);}catch{/* Deletion was already saved. */}
+   }
+   const now=Date.now();setUndoNow(now);
+   setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),word,index,expires:now+5000}]);
+  }
+ }
  async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||translationRequest.current||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
  async function exportLocal(){
@@ -188,7 +210,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  // Keep the collection subtree stable while typing or updating the undo countdown.
  const collectionList=useMemo(()=>(<div key={filter} className="wf-library-scroll" tabIndex={0} role="region" aria-label="Vocabulary list">{words===null?(loadFailed?<div className="wf-empty"><button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}><RefreshCw size={16}/>Retry</button></div>:<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>): <><ul className="wf-entry-list">{filtered.map(({word,index,rowKey,kind})=><li key={rowKey} className="wf-entry">
  <div className="wf-entry-text"><div className="wf-entry-line wf-entry-english" dir="ltr"><PronounceButton text={word.en} onError={setError} label={"Pronounce "+word.en}/><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':en']} aria-label={(copied[rowKey+':en']?"Copied English: ":"Copy English: ")+word.en} onClick={()=>void copy(word.en,rowKey+':en')}>{copied[rowKey+':en']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button><span dir="auto">{word.en}</span></div><div className="wf-entry-line wf-entry-persian" lang="fa" dir="ltr"><span dir="rtl">{word.fa}</span><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':fa']} aria-label={(copied[rowKey+':fa']?"Copied Persian: ":"Copy Persian: ")+word.fa} onClick={()=>void copy(word.fa,rowKey+':fa')}>{copied[rowKey+':fa']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button></div>{word.example&&kind==='word'&&<p className="wf-entry-example" dir="auto">{word.example}</p>}</div>
- <div className="wf-entry-actions" role="group" aria-label={"Actions for "+word.en}>{kind==='word'&&<button type="button" className="wf-entry-icon wf-entry-check" title={word.kept?'Return to practice':'Mark as learned'} aria-label={word.kept?'Return to practice':'Mark as learned'} disabled={busy||blocked||translating} onClick={()=>void persist((words??[]).map((w,i)=>i===index?{...w,kept:!w.kept}:w),word.kept?'Word returned.':'Word kept.')}>{word.kept?<ArrowRightLeft size={17}/>:<Check size={17}/>}</button>}<button type="button" className="wf-entry-icon wf-entry-delete" title="Delete" aria-label={"Delete: "+word.en} disabled={busy||blocked||translating} onClick={()=>void deleteEntry(index)}><Trash2 size={17}/></button></div>
+ <div className="wf-entry-actions" role="group" aria-label={"Actions for "+word.en}>{kind==='word'&&<button type="button" className="wf-entry-icon wf-entry-check" title={word.kept?'Return to practice':'Mark as learned'} aria-label={word.kept?'Return to practice':'Mark as learned'} disabled={busy||blocked||translating} onClick={()=>void persist((words??[]).map((w,i)=>i===index?{...w,kept:!w.kept}:w),word.kept?'Word returned.':'Word kept.')}>{word.kept?<ArrowRightLeft size={17}/>:<Check size={17}/>}</button>}<button type="button" className="wf-entry-icon wf-entry-delete" title="Delete" aria-label={"Delete: "+word.en} disabled={busy||blocked||translating} onClick={e=>void deleteEntry(index,e.currentTarget.closest("li"))}><Trash2 size={17}/></button></div>
  </li>)}</ul>{filtered.length===0&&<p className="wf-empty wf-collection-empty">{filter==='sentences'?'No sentences yet.':filter==='kept'?'No learned words yet.':'Translate a word to start.'}</p>}</>}</div>),[filter,words,filtered,loadFailed,copied,busy,blocked,translating,reduceMotion,userId]);
  return <div className="wf-workspace" data-sidebar-collapsed={collapsed&&!railHover} data-sidebar-pinned={ !collapsed }>
  <nav ref={railRef} aria-label="Learning views" className="wf-sidebar" id="wf-navigation" onPointerEnter={e=>{if(e.pointerType==='mouse'&&window.matchMedia('(hover:hover) and (min-width:761px)').matches)setRailHover(true);}} onPointerLeave={()=>setRailHover(false)} data-pointer-inside={railHover}><div className="wf-sidebar-top"><div className="wf-sidebar-brand"><img src="./icon.svg" alt="" width="34" height="34"/><span>WordFlow</span></div><button type="button" className="wf-sidebar-toggle" aria-label={collapsed?"Pin navigation":"Unpin navigation"} aria-pressed={!collapsed} aria-controls="wf-navigation" title={collapsed?"Pin navigation":"Unpin navigation"} onClick={e=>{setCollapsed(v=>!v);if(e.detail>0)e.currentTarget.blur();}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>{!collapsed&&<path d="M6 5h2v14H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none"/>}</svg></button></div>{nav.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={view===id?'page':undefined} onClick={()=>{stopSpeech();setView(id);}} className={"wf-nav-button"+(id==='settings'?' wf-nav-settings':'')}><Icon size={20}/><span className="wf-nav-label">{label}</span></button>)}<span ref={indicatorRef} className="wf-nav-active wf-nav-slider" aria-hidden="true"/></nav>
