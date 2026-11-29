@@ -70,9 +70,12 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   try{if(synth.paused)synth.resume();}catch{}
   let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices());}catch{}
   const remembered=successfulVoice.get(value);
-  voices.sort((a,b)=>Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  // Voice quality takes precedence over local availability or a previous fallback.
+  voices.sort((a,b)=>score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
-  const choices:(SpeechSynthesisVoice|undefined)[]=[...voices.slice(0,3),undefined,undefined];
+  const primary=voices.slice(0,3);
+  const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
+  const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined,undefined];
   let index=0;
   function play(){
    if(id!==request)return;
@@ -91,8 +94,8 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     // Allow the cancel event to settle before queuing another utterance.
     timer=setTimeout(()=>{if(id===request){try{if(synth.paused)synth.resume();}catch{}play();}},120);
    };
-   utterance.onstart=()=>{if(current()){if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);publish('playing',key);timer=setTimeout(fallback,Math.min(90000,Math.max(12000,value.length*180)));}};
-   utterance.onend=()=>{if(current()){clearTimeout(timer);active=null;publish('idle',null);}};
+   utterance.onstart=()=>{if(current()){clearTimeout(timer);publish('playing',key);timer=setTimeout(fallback,Math.min(90000,Math.max(12000,value.length*180)));}};
+   utterance.onend=()=>{if(current()){if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);active=null;publish('idle',null);}};
    utterance.onerror=fallback;
    timer=setTimeout(fallback,2500);
    // Invoke directly in the click handler, before any asynchronous network lookup.

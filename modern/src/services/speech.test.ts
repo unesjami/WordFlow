@@ -48,3 +48,22 @@ describe('interrupted speech recovery',()=>{
   expect(spoken).toHaveLength(1);expect(error).not.toHaveBeenCalled();
  });
 });
+
+describe('natural voice priority',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('prefers a natural network voice over an ordinary local voice, retaining local fallback',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:()=>void;onerror?:()=>void;constructor(public text:string){}}
+  const natural={...voice('Google US English','en-US'),localService:false};
+  const local=voice('Microsoft David','en-US');
+  const spoken:Utterance[]=[];
+  vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[local,natural],speak:(u:Utterance)=>spoken.push(u),cancel:vi.fn(),paused:false}});
+  vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Natural voice example',vi.fn(),'voice-test');
+  expect(spoken[0].voice).toEqual(natural);
+  spoken[0].onerror?.();vi.advanceTimersByTime(120);
+  expect(spoken[1].voice).toEqual(local);spoken[1].onstart?.();spoken[1].onend?.();
+  speakEnglish('Natural voice example',vi.fn(),'voice-test');
+  expect(spoken[2].voice).toEqual(natural);
+ });
+});
