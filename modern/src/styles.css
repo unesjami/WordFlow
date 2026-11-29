@@ -914,3 +914,13 @@ body{min-width:0}
   scale:1.12;
  }
 }
+
+/* Limit paint/layout work to visible collection rows while keeping all entries accessible. */
+@supports (content-visibility:auto){
+ .wf-library-panel .wf-entry{content-visibility:auto;contain-intrinsic-size:auto 58px}
+ @media(max-width:600px){.wf-library-panel .wf-entry{contain-intrinsic-size:auto 88px}}
+}
+@media(prefers-reduced-motion:no-preference){
+ .wf-undo-stack-card .wf-undo-track>div{transition:transform .25s linear}
+ .wf-undo-ring-fg{transition:stroke-dashoffset .25s linear}
+}
