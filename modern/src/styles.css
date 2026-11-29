@@ -1192,3 +1192,5 @@ body{min-width:0}
 .wf-memo-add{justify-self:start}.wf-memo-extra{max-width:820px;width:100%;margin:auto}
 @media(max-width:760px){.wf-memorize{gap:13px}.wf-memo-steps{gap:4px}.wf-memo-steps li{flex-direction:column;gap:5px;font-size:11px}.wf-memo-hero{padding:18px;gap:12px;border-radius:16px}.wf-memo-hero-art{width:62px;height:62px;border-radius:18px}.wf-memo-hero-art>svg{width:34px}.wf-memo-hero-art>span{width:29px;height:29px;border-radius:10px;right:-4px;bottom:-4px}.wf-memo-hero-art>span svg{width:19px}.wf-memo-hero h2{font-size:22px}.wf-memo-hero p{font-size:12px}.wf-memo-plan-footer{align-items:stretch;flex-direction:column}.wf-memo-plan-footer .wf-memo-primary{width:100%}.wf-memo-secondary-actions{justify-content:space-between}.wf-memo-session{gap:14px}.wf-memo-rating{gap:6px}.wf-memo-rating button{padding-inline:7px;font-size:12px}.wf-memo-item{gap:8px}.wf-memo-text-button{min-height:44px}.wf-memo-card{min-height:170px}}
 @media(prefers-reduced-motion:reduce){.wf-memo-progress>span,.wf-memo-primary,.wf-memo-retry{transition:none}}
+
+.wf-memo-plan-footer{padding:12px 0;border-block:1px solid var(--line)}
