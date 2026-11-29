@@ -1,6 +1,5 @@
-@import url("https://api.fontshare.com/v2/css?f[]=pilcrow-rounded@700&display=swap");
-@import url("https://cdn.jsdelivr.net/npm/next-persian-fonts@1.5.0/css/mikhak.css");
-@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap");
+@import "./generated-fonts/fonts.css";
+@import "@fontsource-variable/nunito";
 @import "tailwindcss";
 :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light dark;--bg:light-dark(#f5f7f6,#101817);--surface:light-dark(#fff,#182320);--ink:light-dark(#192c29,#edf6f3);--muted:light-dark(#657671,#a3b4ad);--line:light-dark(#dfe8e4,#31413b);--accent:light-dark(#146464,#74d2bc);--soft:light-dark(#e8f3ef,#233a33);color:var(--ink);background:var(--bg);font-synthesis:none;text-rendering:optimizeLegibility}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -438,15 +437,15 @@ body{min-width:0}
 @media(prefers-reduced-motion:reduce){.wf-placeholder-row span{animation:none}}
 
 /* Bilingual typography — Nunito ExtraBold for English emphasis; Mikhak for Persian. */
-:root{font-family:"Nunito","Mikhak",system-ui,sans-serif;font-weight:600;font-synthesis:none}
+:root{font-family:"Nunito Variable","Mikhak",system-ui,sans-serif;font-weight:600;font-synthesis:none}
 .wf-brand,.wf-toolbar h2,.wf-library-heading h3,.wf-auth-form h1,.wf-entry-english>span,.wf-study-card strong,.wf-profile-metric strong,.wf-learn-overview strong{font-weight:800}
-:lang(fa),:lang(fa) input,:lang(fa) textarea,[dir=rtl]{font-family:"Mikhak","Nunito",system-ui,sans-serif}
-.wf-entry-persian>span{font-family:"Mikhak","Nunito",system-ui,sans-serif;font-weight:500;line-height:1.85}
-.wf-translate-form textarea:dir(rtl){font-family:"Mikhak","Nunito",system-ui,sans-serif;font-weight:500}
+:lang(fa),:lang(fa) input,:lang(fa) textarea,[dir=rtl]{font-family:"Mikhak","Nunito Variable",system-ui,sans-serif}
+.wf-entry-persian>span{font-family:"Mikhak","Nunito Variable",system-ui,sans-serif;font-weight:500;line-height:1.85}
+.wf-translate-form textarea:dir(rtl){font-family:"Mikhak","Nunito Variable",system-ui,sans-serif;font-weight:500}
 
 /* Brand display typography, Persian text and aligned row controls. */
-.wf-brand,.wf-auth-brand,.wf-auth-story h2,.wf-auth-form h1,.wf-toolbar h2,.wf-library-heading h3,.wf-setting-head h3,.wf-profile-section-heading h2,.wf-profile-activity-head h3,.wf-page h2,.wf-page h3{font-family:"Pilcrow Rounded","Nunito","Mikhak",sans-serif;font-weight:700}
-:lang(fa),[dir=rtl]{font-family:"Mikhak","Nunito",sans-serif}
+.wf-brand,.wf-auth-brand,.wf-auth-story h2,.wf-auth-form h1,.wf-toolbar h2,.wf-library-heading h3,.wf-setting-head h3,.wf-profile-section-heading h2,.wf-profile-activity-head h3,.wf-page h2,.wf-page h3{font-family:"Pilcrow Rounded","Nunito Variable","Mikhak",sans-serif;font-weight:700}
+:lang(fa),[dir=rtl]{font-family:"Mikhak","Nunito Variable",sans-serif}
 .wf-library-panel .wf-entry-actions{align-self:start}
 .wf-sidebar-toggle{opacity:0;transition:opacity .16s,color .16s,background .16s}
 .wf-sidebar:hover .wf-sidebar-toggle,.wf-sidebar:focus-within .wf-sidebar-toggle{opacity:1}
@@ -522,7 +521,7 @@ body{min-width:0}
 
 /* Headerless workspace; brand and navigation share one continuous rail. */
 .wf-shell>.wf-app-body{flex:1;min-height:0;width:100%}
-.wf-sidebar-brand{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;color:#fff;font-family:"Pilcrow Rounded","Nunito",sans-serif;font-size:19px;font-weight:700;white-space:nowrap}
+.wf-sidebar-brand{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;color:#fff;font-family:"Pilcrow Rounded","Nunito Variable",sans-serif;font-size:19px;font-weight:700;white-space:nowrap}
 .wf-sidebar-brand img{width:34px;height:34px;flex:none;border-radius:9px}
 .wf-sidebar-brand span{overflow:hidden;text-overflow:clip}
 @media(min-width:761px){
@@ -852,7 +851,7 @@ body{min-width:0}
 
 /* Stable account form; editorial brand typography. */
 .wf-auth-story-content{max-width:100%;width:100%}
-.wf-auth-story .wf-auth-story-content h2{font-family:"Pilcrow Rounded","Nunito",sans-serif;font-size:clamp(46px,5.8vw,104px);font-weight:700;line-height:1.035;letter-spacing:-.035em;text-wrap:normal;margin:0}
+.wf-auth-story .wf-auth-story-content h2{font-family:"Pilcrow Rounded","Nunito Variable",sans-serif;font-size:clamp(46px,5.8vw,104px);font-weight:700;line-height:1.035;letter-spacing:-.035em;text-wrap:normal;margin:0}
 .wf-auth-story .wf-auth-story-content h2 span{color:#a7e5d5}
 .wf-auth-form h1{min-height:2.32em;display:flex;align-items:flex-end}
 @media(min-width:1100px){.wf-auth-form h1{min-height:1.16em}}
