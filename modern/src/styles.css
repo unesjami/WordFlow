@@ -903,24 +903,14 @@ body{min-width:0}
 /* Warm, muted Amber palette; semantic success and danger remain independent. */
 
 
-/* Lucide SVG micro-interactions: only actionable icons, never the hit area. */
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- button:not(:disabled) .lucide,a[href] .lucide,[role=button]:not([aria-disabled=true]) .lucide{transform-origin:center;transform-box:fill-box}
- button:not(:disabled):hover .lucide:not(.wf-pronounce-spinner):not(.lucide-loader-circle):not(.lucide-x),a[href]:hover .lucide:not(.lucide-x),[role=button]:not([aria-disabled=true]):hover .lucide:not(.lucide-x){animation:wf-icon-nudge .28s ease-out both}
- button:not(:disabled):hover .lucide-settings,button:not(:disabled):hover .lucide-refresh-cw{animation:wf-icon-turn .38s ease-out both}
- button:not(:disabled):hover .lucide-download{animation:wf-icon-down .32s ease-out both}
- button:not(:disabled):hover .lucide-chevron-right,button:not(:disabled):hover .lucide-arrow-right{animation:wf-icon-right .28s ease-out both}
- button:not(:disabled):hover .lucide-chevron-left,button:not(:disabled):hover .lucide-arrow-left{animation:wf-icon-left .28s ease-out both}
- button:not(:disabled):hover .lucide-copy{animation:wf-icon-copy .3s ease-out both}
- button:not(:disabled):hover .lucide-volume-2 path:not(:first-child){animation:wf-icon-wave .35s ease-out both}
- button:not(:disabled):hover .lucide-x{animation:wf-icon-close .24s ease-out both}
- button.wf-pronounce[data-phase=playing]:hover svg.wf-pronounce-wave{animation:none;transform:none}
+/* Smooth persistent icon zoom: scale the icon, never the control or its hit area. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :is(button,a[href],[role=button]) svg.lucide:not(.lucide-loader-circle):not(.wf-pronounce-spinner){
+  transform-origin:center;transform-box:fill-box;
+  scale:1;
+  transition:scale 280ms cubic-bezier(.22,.8,.25,1),transform 180ms ease,opacity 150ms ease,color 150ms ease;
+ }
+ :is(button:not(:disabled):not([aria-disabled=true]),a[href],[role=button]:not([aria-disabled=true])):hover svg.lucide:not(.lucide-loader-circle):not(.wf-pronounce-spinner){
+  scale:1.12;
+ }
 }
-@keyframes wf-icon-nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
-@keyframes wf-icon-turn{0%,100%{transform:rotate(0)}50%{transform:rotate(24deg)}}
-@keyframes wf-icon-down{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
-@keyframes wf-icon-right{0%,100%{transform:translateX(0)}50%{transform:translateX(2px)}}
-@keyframes wf-icon-left{0%,100%{transform:translateX(0)}50%{transform:translateX(-2px)}}
-@keyframes wf-icon-copy{0%,100%{transform:translate(0,0)}50%{transform:translate(1px,-1px)}}
-@keyframes wf-icon-wave{0%,100%{opacity:1}50%{opacity:.45}}
-@keyframes wf-icon-close{0%,100%{opacity:1}50%{opacity:.65}}
