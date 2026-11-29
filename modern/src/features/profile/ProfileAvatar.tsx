@@ -1,5 +1,6 @@
-import {useRef,useState} from 'react';
-import {Camera,LoaderCircle,Trash2} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {supabase} from '../../services/supabase';
+import {Camera,LoaderCircle} from 'lucide-react';
 import type {ChangeEvent} from 'react';
 const key=(userId:string)=>'wf-profile-photo:'+userId;
 function readPhoto(userId:string){try{const saved=localStorage.getItem(key(userId));return saved?.startsWith('data:image/jpeg;base64,')?saved:'';}catch{return '';}}
@@ -17,25 +18,60 @@ async function preparePhoto(file:File):Promise<string>{
   return canvas.toDataURL('image/jpeg',.82);
  }finally{URL.revokeObjectURL(url);}
 }
-export function ProfileAvatar({userId,initials}:{userId:string;initials:string}){
+export function ProfileAvatar({userId,initials,editing}:{userId:string;initials:string;editing:boolean}){
  const [photo,setPhoto]=useState(()=>readPhoto(userId));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
- const input=useRef<HTMLInputElement>(null),lock=useRef(false);
+ const input=useRef<HTMLInputElement>(null),lock=useRef(false),version=useRef(0);
+ function cache(next:string){try{localStorage.setItem(key(userId),next);}catch{}}
+ useEffect(()=>{
+  let alive=true,reading=false;
+  async function refresh(){
+   if(!alive||reading||lock.current||!navigator.onLine)return;
+   reading=true;const epoch=version.current;
+   try{
+    const result=await supabase.from('profile_photos').select('photo').eq('user_id',userId).maybeSingle();
+    if(result.error)throw result.error;
+    if(!alive||version.current!==epoch||lock.current)return;
+    let remote=typeof result.data?.photo==='string'?result.data.photo:'';
+    if(!remote){
+     const legacy=readPhoto(userId);
+     if(legacy){
+      // Migrate legacy device-local photos only when no cloud photo exists.
+      const inserted=await supabase.from('profile_photos').upsert({user_id:userId,photo:legacy},{onConflict:'user_id',ignoreDuplicates:true});
+      if(inserted.error)throw inserted.error;
+      const latest=await supabase.from('profile_photos').select('photo').eq('user_id',userId).maybeSingle();
+      if(latest.error)throw latest.error;
+      remote=typeof latest.data?.photo==='string'?latest.data.photo:'';
+     }
+    }
+    if(alive&&version.current===epoch&&!lock.current&&remote.startsWith('data:image/jpeg;base64,')){cache(remote);setPhoto(remote);}
+   }catch{/* Preserve the cached image when offline or when cloud access fails. */}
+   finally{reading=false;}
+  }
+  const focus=()=>{if(!document.hidden)void refresh();};
+  void refresh();window.addEventListener('focus',focus);window.addEventListener('online',focus);document.addEventListener('visibilitychange',focus);
+  const interval=window.setInterval(focus,30000);
+  return()=>{alive=false;window.clearInterval(interval);window.removeEventListener('focus',focus);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
+ },[userId]);
  async function choose(e:ChangeEvent<HTMLInputElement>){
   const file=e.currentTarget.files?.[0];e.currentTarget.value='';
-  if(!file||lock.current)return;lock.current=true;setBusy(true);setMessage('');setFailed(false);
-  try{const next=await preparePhoto(file);localStorage.setItem(key(userId),next);setPhoto(next);setMessage('Photo saved on this device.');}
-  catch(err){setFailed(true);setMessage(err instanceof Error&&err.message.startsWith('Choose')?err.message:'Could not save photo. Try a JPG or PNG image.');}
+  if(!file||lock.current||!editing)return;
+  lock.current=true;version.current++;setBusy(true);setMessage('');setFailed(false);
+  try{
+   const next=await preparePhoto(file);
+   if(next.length>160000)throw Error('Choose a smaller image.');
+   const {error}=await supabase.from('profile_photos').upsert({user_id:userId,photo:next,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+   if(error)throw error;
+   cache(next);setPhoto(next);setMessage('Photo synced.');
+  }catch(err){setFailed(true);setMessage(err instanceof Error&&err.message.startsWith('Choose')?err.message:'Could not sync photo. Check your connection and retry.');}
   finally{lock.current=false;setBusy(false);}
  }
- function remove(){if(lock.current)return;try{localStorage.removeItem(key(userId));setPhoto('');setFailed(false);setMessage('Photo removed.');}catch{setFailed(true);setMessage('Could not remove photo.');}}
- return <div className="wf-avatar-editor">
+ const content=photo?<img src={photo} alt="Profile photo"/>:<span aria-hidden="true">{initials}</span>;
+ return <div className="wf-avatar-editor" data-editing={editing}>
   <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" hidden onChange={e=>void choose(e)}/>
-  <button type="button" className="wf-profile-avatar wf-avatar-picker" disabled={busy} aria-label={photo?'Change profile photo':'Add profile photo'} onClick={()=>input.current?.click()}>
-   {photo?<img src={photo} alt="Profile photo"/>:<span aria-hidden="true">{initials}</span>}
-   <span className="wf-avatar-edit-mark" aria-hidden="true">{busy?<LoaderCircle size={13} className="wf-pronounce-spinner"/>:<Camera size={14}/>}</span>
-  </button>
-  {photo&&<button type="button" className="wf-avatar-remove" disabled={busy} aria-label="Remove profile photo" onClick={remove}><Trash2 size={14}/></button>}
-  {message&&<span className="wf-avatar-message" data-error={failed} role="status">{message}</span>}
+  {editing?<button type="button" className="wf-profile-avatar wf-avatar-picker" disabled={busy} aria-label={photo?'Change profile photo':'Add profile photo'} onClick={()=>input.current?.click()}>
+   {content}<span className="wf-avatar-edit-mark" aria-hidden="true">{busy?<LoaderCircle size={15} className="wf-pronounce-spinner"/>:<Camera size={15}/>}</span>
+  </button>:<div className="wf-profile-avatar wf-avatar-static">{content}</div>}
+  {editing&&message&&<span className="wf-avatar-message" data-error={failed} role="status">{message}</span>}
  </div>;
 }
