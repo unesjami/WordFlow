@@ -18,8 +18,9 @@ async function preparePhoto(file:File):Promise<string>{
   return canvas.toDataURL('image/jpeg',.82);
  }finally{URL.revokeObjectURL(url);}
 }
-export function ProfileAvatar({userId,initials,editing}:{userId:string;initials:string;editing:boolean}){
+export function ProfileAvatar({userId,initials,editing,accountPhoto}:{userId:string;initials:string;editing:boolean;accountPhoto:string}){
  const [photo,setPhoto]=useState(()=>readPhoto(userId));
+ const [brokenPhoto,setBrokenPhoto]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
  const input=useRef<HTMLInputElement>(null),lock=useRef(false),version=useRef(0);
  function cache(next:string){try{localStorage.setItem(key(userId),next);}catch{}}
@@ -62,14 +63,15 @@ export function ProfileAvatar({userId,initials,editing}:{userId:string;initials:
    if(next.length>160000)throw Error('Choose a smaller image.');
    const {error}=await supabase.from('profile_photos').upsert({user_id:userId,photo:next,updated_at:new Date().toISOString()},{onConflict:'user_id'});
    if(error)throw error;
-   cache(next);setPhoto(next);setMessage('Photo synced.');
+   cache(next);setBrokenPhoto('');setPhoto(next);setMessage('Photo synced.');
   }catch(err){setFailed(true);setMessage(err instanceof Error&&err.message.startsWith('Choose')?err.message:'Could not sync photo. Check your connection and retry.');}
   finally{lock.current=false;setBusy(false);}
  }
- const content=photo?<img src={photo} alt="Profile photo"/>:<span aria-hidden="true">{initials}</span>;
+ const displayPhoto=photo&&photo!==brokenPhoto?photo:accountPhoto!==brokenPhoto?accountPhoto:'';
+ const content=displayPhoto?<img key={displayPhoto} src={displayPhoto} alt="Profile photo" referrerPolicy="no-referrer" onError={()=>setBrokenPhoto(displayPhoto)}/>:<span aria-hidden="true">{initials}</span>;
  return <div className="wf-avatar-editor" data-editing={editing}>
   <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" hidden onChange={e=>void choose(e)}/>
-  {editing?<button type="button" className="wf-profile-avatar wf-avatar-picker" disabled={busy} aria-label={photo?'Change profile photo':'Add profile photo'} onClick={()=>input.current?.click()}>
+  {editing?<button type="button" className="wf-profile-avatar wf-avatar-picker" disabled={busy} aria-label={displayPhoto?'Change profile photo':'Add profile photo'} onClick={()=>input.current?.click()}>
    {content}<span className="wf-avatar-edit-mark" aria-hidden="true">{busy?<LoaderCircle size={15} className="wf-pronounce-spinner"/>:<Camera size={15}/>}</span>
   </button>:<div className="wf-profile-avatar wf-avatar-static">{content}</div>}
   {editing&&message&&<span className="wf-avatar-message" data-error={failed} role="status">{message}</span>}
