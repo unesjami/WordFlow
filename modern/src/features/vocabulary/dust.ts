@@ -65,9 +65,15 @@ export function captureDust(row:HTMLElement,scroll:HTMLElement):DustSnapshot|nul
  if(visibleWidth<=0||visibleHeight<=0)return null;
  const pixels=ctx.getImageData(0,0,width,height).data,particles:Particle[]=[];
  const step=Math.max(2,Math.ceil(Math.sqrt(visibleWidth*visibleHeight/4200)));
- for(let y=yStart;y<yEnd;y+=step)for(let x=xStart;x<xEnd;x+=step){
-  const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
-  particles.push({x:x-xStart,y:y-yStart,vx:-24-Math.random()*100,vy:(Math.random()-.5)*100,delay:(x-xStart)/visibleWidth*.12+Math.random()*.08,life:.30+Math.random()*.30,size:step,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
+ const addParticle=(x:number,y:number,size:number)=>{
+  const k=(y*width+x)*4;if(pixels[k+3]<40)return;
+  particles.push({x:x-xStart,y:y-yStart,vx:-24-Math.random()*100,vy:(Math.random()-.5)*100,delay:(x-xStart)/visibleWidth*.12+Math.random()*.08,life:.30+Math.random()*.30,size,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
+ };
+ for(let y=yStart;y<yEnd;y+=step)for(let x=xStart;x<xEnd;x+=step)addParticle(x,y,step);
+ // Sample the bottom separator explicitly so a 1px border is not missed by
+ // the coarser surface sampling grid.
+ if(border>0&&yEnd>=height-1&&height-1>=yStart){
+  for(let x=xStart;x<xEnd;x+=2)addParticle(x,height-1,2);
  }
  return {left:box.left+xStart,top:box.top+yStart,width:visibleWidth,height:visibleHeight,particles,surface:true};
 }

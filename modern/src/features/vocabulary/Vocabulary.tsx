@@ -39,10 +39,12 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [syncStatus,setSyncStatus]=useState('Loading');
  const [filter,setFilter]=useState<'active'|'kept'|'sentences'>('active');
  const stopDeletionEffect=useRef<(()=>void)|null>(null);
+ const clearCollapsedRow=useRef<(()=>void)|null>(null);
+ useLayoutEffect(()=>{clearCollapsedRow.current?.();clearCollapsedRow.current=null;},[words]);
  const deletionScope=useRef(0);
  useLayoutEffect(()=>{
   deletionScope.current++;
-  return()=>{deletionScope.current++;stopDeletionEffect.current?.();stopDeletionEffect.current=null;};
+  return()=>{deletionScope.current++;stopDeletionEffect.current?.();stopDeletionEffect.current=null;clearCollapsedRow.current?.();clearCollapsedRow.current=null;};
  },[view,filter,userId,reduceMotion]);
  const [cardIndex,setCardIndex]=useState(0);
  const [cardReveal,setCardReveal]=useState(false);
@@ -164,19 +166,27 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const word=local.words[index];if(!word)return;
   const scope=deletionScope.current,scroll=row?.closest<HTMLElement>('.wf-library-scroll');
   stopSpeech();
-  // Commit the data first. Keep the original row footprint until its particles
-  // finish, then update the list. Never animate a failed save.
+  // Commit first, then dissolve the entire row while its layout footprint
+  // collapses. The other rows close the gap smoothly.
   const dissolve=async()=>{
    if(!row?.isConnected||!scroll?.isConnected||reduceMotion||document.hidden||deletionScope.current!==scope)return;
    const dust=captureDust(row,scroll);
    if(!dust?.particles.length)return;
    await new Promise<void>(resolve=>{
-    let done=false;
-    const finish=()=>{if(done)return;done=true;resolve();};
+    let done=false,collapse:Animation|undefined;
+    const computed=getComputedStyle(row);
+    const height=row.getBoundingClientRect().height;
+    const clean=()=>{collapse?.cancel();delete row.dataset.dissolving;row.removeAttribute('aria-hidden');};
+    clearCollapsedRow.current=clean;
+    const finish=()=>{if(done)return;done=true;try{collapse?.finish();}catch{}resolve();};
     try{
-     row.style.visibility='hidden';
+     row.dataset.dissolving='true';row.setAttribute('aria-hidden','true');
+     collapse=row.animate([
+      {height:height+'px',paddingTop:computed.paddingTop,paddingBottom:computed.paddingBottom,borderBottomWidth:computed.borderBottomWidth,marginTop:computed.marginTop,marginBottom:computed.marginBottom},
+      {height:'0px',paddingTop:'0px',paddingBottom:'0px',borderBottomWidth:'0px',marginTop:'0px',marginBottom:'0px'}
+     ],{duration:560,delay:75,easing:'cubic-bezier(.25,.1,.25,1)',fill:'forwards'});
      stopDeletionEffect.current=playDust(dust,scroll,60,finish);
-    }catch{row.style.visibility='';finish();}
+    }catch{clean();clearCollapsedRow.current=null;finish();}
    });
    stopDeletionEffect.current=null;
   };

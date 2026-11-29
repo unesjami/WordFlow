@@ -1121,3 +1121,7 @@ body{min-width:0}
 .wf-profile-inline-name[data-editing=true] .wf-profile-inline-action svg{width:19px;height:19px;stroke-width:2.5}
 .wf-profile-inline-name[data-editing=true] .wf-profile-inline-action:hover:not(:disabled){background:var(--wf-primary-hover);color:#fff}
 @media(prefers-reduced-motion:reduce){.wf-profile-inline-action{transition:none}}
+
+/* The canvas dissolves the entire row while its real layout footprint closes. */
+.wf-library-panel .wf-entry[data-dissolving=true]{visibility:hidden;pointer-events:none;min-height:0;overflow:hidden;content-visibility:visible;contain-intrinsic-size:none;transition:none}
+.wf-library-scroll:has(.wf-entry[data-dissolving=true]){overflow-anchor:none}
