@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
-import { parseLegacyWords } from '../domain';
-export async function readWorkspace(userId:string) { const {data,error}=await supabase.from('wordflow_workspaces').select('words,preferences,revision').eq('user_id',userId).maybeSingle(); if(error) throw error; if(!data) return null; return {words:parseLegacyWords(JSON.stringify(data.words)),preferences:data.preferences,revision:data.revision}; }
+import { isWord } from '../domain';
+export async function readWorkspace(userId:string) { const {data,error}=await supabase.from('wordflow_workspaces').select('words,preferences,revision').eq('user_id',userId).maybeSingle(); if(error) throw error; if(!data) return null; if(!Array.isArray(data.words)||!data.words.every(isWord))throw new Error('Invalid vocabulary backup'); return {words:data.words,preferences:data.preferences,revision:data.revision}; }
 
 export async function writeWorkspace(userId:string,words:import('../domain').Word[],revision:number|null):Promise<number>{
   const {data:{user},error:authError}=await supabase.auth.getUser();

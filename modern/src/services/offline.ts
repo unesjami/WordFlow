@@ -24,3 +24,12 @@ export async function syncLocal(local:Snapshot):Promise<Snapshot>{
  return clean;
 }
 export async function openWorkspace(userId:string):Promise<Snapshot>{const local=await loadLocal(userId);if(local?.dirty)return local;try{const remote=await readWorkspace(userId);const next=makeSnapshot(userId,remote?.words??[],remote?.revision??null,false);await storeLocal(next,local?.version??'');return next;}catch(e){if(local)return local;throw e;}}
+
+// Read-only refresh for an already displayed clean cache. The caller applies
+// the result only if the cached version still matches, under its edit lock.
+export async function fetchCleanUpdate(local:Snapshot):Promise<Snapshot|null>{
+ if(local.dirty)return null;
+ const remote=await readWorkspace(local.userId);
+ if(!remote||remote.revision===local.revision)return null;
+ return makeSnapshot(local.userId,remote.words,remote.revision,false);
+}

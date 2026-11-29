@@ -34,7 +34,7 @@ export function App() {
   const [now,setNow]=useState(Date.now());
   const resendLock=useRef(false);
   const seconds=Math.max(0,Math.ceil((resendAt-now)/1000));
-  useEffect(()=>{if(resendAt<=Date.now())return;const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[resendAt]);
+  useEffect(()=>{if(session||!verifying||resendAt<=Date.now())return;const tick=()=>{const time=Date.now();setNow(time);if(time>=resendAt)window.clearInterval(timer);};const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);},[resendAt,verifying,session]);
   async function resendConfirmation(){if(resendLock.current||busy||googleBusy||!pendingEmail||email.trim()!==pendingEmail||Date.now()<resendAt)return;resendLock.current=true;setResendBusy(true);setError('');setNotice('');try{const {error}=await supabase.auth.resend({type:'signup',email:pendingEmail,options:{emailRedirectTo:redirectTo}});if(error)throw error;setOtp('');setNotice('New code requested.');}catch{setError('Could not resend. Try again shortly.');}finally{setResendAt(Date.now()+60000);setNow(Date.now());resendLock.current=false;setResendBusy(false);}}
 
   const redirectTo=new URL('./',window.location.href).href;

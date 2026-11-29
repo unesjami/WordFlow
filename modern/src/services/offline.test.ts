@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import {describe,it,expect,vi,beforeEach} from 'vitest';
-import {loadLocal,storeLocal,makeSnapshot,openWorkspace,syncLocal,uploadSnapshot,acknowledgeSnapshot} from './offline';
+import {loadLocal,storeLocal,makeSnapshot,openWorkspace,syncLocal,uploadSnapshot,acknowledgeSnapshot,fetchCleanUpdate} from './offline';
 import {readWorkspace,writeWorkspace} from './workspace';
 vi.mock('./workspace',()=>({readWorkspace:vi.fn(),writeWorkspace:vi.fn()}));
 const words=[{en:'apple',fa:'سیب',kept:false,timestamp:1}];
@@ -37,5 +37,28 @@ describe('nonblocking background sync',()=>{
  it('marks unchanged snapshots clean',()=>{
   const s=makeSnapshot('a',words,2,true);
   expect(acknowledgeSnapshot(s,s,3)).toMatchObject({words,revision:3,dirty:false});
+ });
+});
+
+describe('cached-first startup refresh',()=>{
+ it('does not download a dirty workspace or overwrite local edits',async()=>{
+  const local=makeSnapshot('cached-dirty',words,1,true);
+  expect(await fetchCleanUpdate(local)).toBeNull();expect(readWorkspace).not.toHaveBeenCalled();
+ });
+ it('skips an unchanged remote revision without creating another snapshot',async()=>{
+  const local=makeSnapshot('cached-current',words,4,false);
+  vi.mocked(readWorkspace).mockResolvedValue({words,revision:4,preferences:{}});
+  expect(await fetchCleanUpdate(local)).toBeNull();
+ });
+ it('does not persist a remote response over a concurrent local edit',async()=>{
+  const local=makeSnapshot('cached-race',words,1,false);await storeLocal(local,'');
+  let finish!:(value:{words:typeof words;revision:number;preferences:object})=>void;
+  vi.mocked(readWorkspace).mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  const refresh=fetchCleanUpdate(local);
+  const edited=makeSnapshot(local.userId,[],1,true);await storeLocal(edited,local.version);
+  finish({words,revision:2,preferences:{}});
+  const remote=await refresh;expect(remote?.revision).toBe(2);
+  await expect(storeLocal(remote!,local.version)).rejects.toThrow('another tab');
+  expect(await loadLocal(local.userId)).toEqual(edited);
  });
 });
