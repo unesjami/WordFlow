@@ -579,6 +579,7 @@ body{min-width:0}
 :root[data-accent=blue]{--wf-primary-color:#2563eb;--wf-primary-hover:#1d4ed8;--wf-rail-dark:#17366e;--accent:light-dark(#1d4ed8,#a9caff);--soft:light-dark(#e6efff,#23395b);--bg:light-dark(#f1f5fc,#111827);--surface:light-dark(#fbfdff,#192336);--ink:light-dark(#172b4d,#edf3ff);--muted:light-dark(#526481,#b2c4df);--line:light-dark(#d7e2f2,#31445f)}
 :root[data-accent=violet]{--wf-primary-color:#7c3aed;--wf-primary-hover:#6d28d9;--wf-rail-dark:#42236e;--accent:light-dark(#6d28d9,#d4baff);--soft:light-dark(#f0e8ff,#3b2b55);--bg:light-dark(#f6f2fc,#191425);--surface:light-dark(#fdfbff,#241c32);--ink:light-dark(#302047,#f4edff);--muted:light-dark(#67577f,#c3b3dc);--line:light-dark(#e3d9ef,#443653)}
 :root[data-accent=slate]{--bg:light-dark(#f1f4f8,#121820);--surface:light-dark(#fcfdff,#1c2530);--ink:light-dark(#263342,#edf2f8);--muted:light-dark(#536579,#b8c7da);--line:light-dark(#dbe2eb,#364354)}
+:root[data-accent=amber]{--wf-primary-color:#925b10;--wf-primary-hover:#78480a;--wf-rail-dark:#49351c;--accent:light-dark(#87530b,#f2c477);--soft:light-dark(#f7ead0,#49371e);--bg:light-dark(#faf7f0,#1d1810);--surface:light-dark(#fffdf8,#292218);--ink:light-dark(#392c1c,#fff3dc);--muted:light-dark(#6e5940,#d3c1a1);--line:light-dark(#e4d8c3,#51432e)}
 .wf-page .bg-teal-700{background:var(--wf-primary-color)}
 .wf-page .bg-teal-700:hover:not(:disabled){background:var(--wf-primary-hover)}
 .wf-page progress,progress{accent-color:var(--accent)}
@@ -900,4 +901,26 @@ body{min-width:0}
 @media(max-width:760px){.wf-shell>.wf-startup{grid-template-columns:1fr;grid-template-rows:1fr 62px}.wf-startup-rail{grid-row:2;flex-direction:row;padding:12px;gap:12px}.wf-startup-content{grid-row:1;padding:18px 14px}.wf-startup-list{padding:16px}}
 
 /* Warm, muted Amber palette; semantic success and danger remain independent. */
-:root[data-accent=amber]{--wf-primary-color:#925b10;--wf-primary-hover:#78480a;--wf-rail-dark:#49351c;--accent:light-dark(#87530b,#f2c477);--soft:light-dark(#f7ead0,#49371e);--bg:light-dark(#faf7f0,#1d1810);--surface:light-dark(#fffdf8,#292218);--ink:light-dark(#392c1c,#fff3dc);--muted:light-dark(#6e5940,#d3c1a1);--line:light-dark(#e4d8c3,#51432e)}
+
+
+/* Lucide SVG micro-interactions: only actionable icons, never the hit area. */
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ button:not(:disabled) .lucide,a[href] .lucide,[role=button]:not([aria-disabled=true]) .lucide{transform-origin:center;transform-box:fill-box}
+ button:not(:disabled):hover .lucide:not(.wf-pronounce-spinner):not(.lucide-loader-circle):not(.lucide-x),a[href]:hover .lucide:not(.lucide-x),[role=button]:not([aria-disabled=true]):hover .lucide:not(.lucide-x){animation:wf-icon-nudge .28s ease-out both}
+ button:not(:disabled):hover .lucide-settings,button:not(:disabled):hover .lucide-refresh-cw{animation:wf-icon-turn .38s ease-out both}
+ button:not(:disabled):hover .lucide-download{animation:wf-icon-down .32s ease-out both}
+ button:not(:disabled):hover .lucide-chevron-right,button:not(:disabled):hover .lucide-arrow-right{animation:wf-icon-right .28s ease-out both}
+ button:not(:disabled):hover .lucide-chevron-left,button:not(:disabled):hover .lucide-arrow-left{animation:wf-icon-left .28s ease-out both}
+ button:not(:disabled):hover .lucide-copy{animation:wf-icon-copy .3s ease-out both}
+ button:not(:disabled):hover .lucide-volume-2 path:not(:first-child){animation:wf-icon-wave .35s ease-out both}
+ button:not(:disabled):hover .lucide-x{animation:wf-icon-close .24s ease-out both}
+ button.wf-pronounce[data-phase=playing]:hover svg.wf-pronounce-wave{animation:none;transform:none}
+}
+@keyframes wf-icon-nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+@keyframes wf-icon-turn{0%,100%{transform:rotate(0)}50%{transform:rotate(24deg)}}
+@keyframes wf-icon-down{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+@keyframes wf-icon-right{0%,100%{transform:translateX(0)}50%{transform:translateX(2px)}}
+@keyframes wf-icon-left{0%,100%{transform:translateX(0)}50%{transform:translateX(-2px)}}
+@keyframes wf-icon-copy{0%,100%{transform:translate(0,0)}50%{transform:translate(1px,-1px)}}
+@keyframes wf-icon-wave{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes wf-icon-close{0%,100%{opacity:1}50%{opacity:.65}}
