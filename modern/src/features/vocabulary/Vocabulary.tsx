@@ -1,7 +1,7 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
 import {captureDust,captureUndoDust,playDust} from './dust';
-import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,ArrowRightLeft,Trash2,Settings,Check,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette,SlidersHorizontal,ChevronDown} from 'lucide-react';
+import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,Trash2,Settings,Check,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette,CircleCheck} from 'lucide-react';
 import {metrics} from '../profile/analytics';
 import type {FormEvent,CSSProperties} from 'react';
 import type {Word} from '../../domain';
@@ -11,7 +11,7 @@ import type {User} from '@supabase/supabase-js';
 import {recordActivity} from '../profile/analytics';
 import {openWorkspace,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
-import {saveWord,removeWordReference,matchesCollection,type CollectionTab,type LearningStatus} from './model';
+import {saveWord,removeWordReference,matchesCollection,type CollectionTab} from './model';
 import {translate,detectLanguage} from '../../services/translation';
 import {stopSpeech} from '../../services/speech';
 import {ReviewPanel} from '../learning/ReviewPanel';
@@ -38,11 +38,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const snapshot=useRef<Snapshot|null>(null);
  const [syncStatus,setSyncStatus]=useState('Loading');
  const [collectionTab,setCollectionTab]=useState<CollectionTab>('words');
- const [learningStatus,setLearningStatus]=useState<LearningStatus>('all');
- const [statusOpen,setStatusOpen]=useState(false);
- const statusButtonRef=useRef<HTMLButtonElement>(null);
- const statusLabels={all:'All',active:'To learn',learned:'Learned'} as const;
- const filter=collectionTab==='words'?learningStatus:'sentences';
+ const filter=collectionTab;
  const deletionEffects=useRef(new Set<()=>void>());
  const pendingDeleteRef=useRef(new Set<Word>());
  const [pendingDeletes,setPendingDeletes]=useState<ReadonlySet<Word>>(()=>new Set());
@@ -96,7 +92,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    const kind=classifyText(english);
    const next=saveWord(latest.words,english,language==='fa'?text:result,null,kind);
    if(await persist(next,kind==='sentence'?'Sentence added.':'Word added.')){
-    refocusSource.current=true;setSource('');setCollectionTab(kind==='sentence'?'sentences':'words');setLearningStatus('all');setStatusOpen(false);
+    refocusSource.current=true;setSource('');setCollectionTab(kind==='sentence'?'sentences':'words');
    }
   }
   catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Translation failed.');}
@@ -228,6 +224,14 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    }
   }
  }
+ async function toggleLearned(word:Word){
+  const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;
+  if(!local.words.includes(word))return;
+  const updated={...word,kept:!word.kept};
+  const key=rowKeys.current.get(word);
+  if(key)rowKeys.current.set(updated,key);
+  await persist(local.words.map(item=>item===word?updated:item),updated.kept?'Marked as learned.':'Returned to practice.');
+ }
  async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||translationRequest.current||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
  async function exportLocal(){
@@ -248,7 +252,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const stats=useMemo(()=>metrics(studyWords),[studyWords,view]);
  const cards=useMemo(()=>studyWords.filter(w=>!w.kept),[studyWords]);const currentCard=cards[Math.min(cardIndex,Math.max(0,cards.length-1))];
  const entries=useMemo(()=> (words??[]).map((word,index)=>{let rowKey=rowKeys.current.get(word);if(!rowKey){rowKey=crypto.randomUUID();rowKeys.current.set(word,rowKey);}return {word,index,rowKey,kind:entryKind(word)};}).sort((a,b)=>b.word.timestamp-a.word.timestamp),[words]);
- const filtered=useMemo(()=>entries.filter(({word,kind})=>matchesCollection(kind,word.kept,collectionTab,learningStatus)),[entries,collectionTab,learningStatus]);
+ const filtered=useMemo(()=>entries.filter(({kind})=>matchesCollection(kind,collectionTab)),[entries,collectionTab]);
  const railRef=useRef<HTMLElement>(null);
  const indicatorRef=useRef<HTMLSpanElement>(null);
  const indicatorGeometry=useRef<{x:number;y:number;width:number;height:number;view:WorkspaceView}|null>(null);
@@ -283,10 +287,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  useEffect(()=>{if(!translating&&refocusSource.current){refocusSource.current=false;if(view==='vocabulary')sourceRef.current?.focus({preventScroll:true});}},[translating,view]);
  useEffect(()=>{pageRef.current?.scrollTo({top:0});},[view]);
  // Keep the collection subtree stable while typing or updating the undo countdown.
- const collectionList=useMemo(()=>(<div key={filter} className="wf-library-scroll" tabIndex={0} role="region" aria-label="Vocabulary list">{words===null?(loadFailed?<div className="wf-empty"><button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}><RefreshCw size={16}/>Retry</button></div>:<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>): <><ul className="wf-entry-list">{filtered.map(({word,index,rowKey,kind})=><li key={rowKey} className="wf-entry">
+ const collectionList=useMemo(()=>(<div key={filter} className="wf-library-scroll" tabIndex={0} role="region" aria-label="Vocabulary list">{words===null?(loadFailed?<div className="wf-empty"><button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}><RefreshCw size={16}/>Retry</button></div>:<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>): <><ul className="wf-entry-list">{filtered.map(({word,rowKey,kind})=><li key={rowKey} className="wf-entry">
  <div className="wf-entry-text"><div className="wf-entry-line wf-entry-english" dir="ltr"><PronounceButton text={word.en} onError={setError} label={"Pronounce "+word.en}/><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':en']} aria-label={(copied[rowKey+':en']?"Copied English: ":"Copy English: ")+word.en} onClick={()=>void copy(word.en,rowKey+':en')}>{copied[rowKey+':en']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button><span dir="auto">{word.en}{kind==='word'&&word.kept&&<small className="wf-learned-label">Learned</small>}</span></div><div className="wf-entry-line wf-entry-persian" lang="fa" dir="ltr"><span dir="rtl">{word.fa}</span><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':fa']} aria-label={(copied[rowKey+':fa']?"Copied Persian: ":"Copy Persian: ")+word.fa} onClick={()=>void copy(word.fa,rowKey+':fa')}>{copied[rowKey+':fa']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button></div>{word.example&&kind==='word'&&<p className="wf-entry-example" dir="auto">{word.example}</p>}</div>
- <div className="wf-entry-actions" role="group" aria-label={"Actions for "+word.en}>{kind==='word'&&<button type="button" className="wf-entry-icon wf-entry-check" data-learned={word.kept} title={word.kept?'Return to practice':'Mark as learned'} aria-label={word.kept?'Return to practice':'Mark as learned'} disabled={busy||blocked||translating} onClick={()=>void persist((words??[]).map((w,i)=>i===index?{...w,kept:!w.kept}:w),word.kept?'Word returned.':'Word kept.')}>{word.kept?<ArrowRightLeft size={17}/>:<Check size={17}/>}</button>}<button type="button" className="wf-entry-icon wf-entry-delete" title="Delete" aria-label={"Delete: "+word.en} disabled={blocked||translating||pendingDeletes.has(word)||(busy&&!pendingDeletes.size)} onClick={e=>void deleteEntry(word,e.currentTarget.closest("li"))}><Trash2 size={17}/></button></div>
- </li>)}</ul>{filtered.length===0&&<p className="wf-empty wf-collection-empty">{filter==='sentences'?'No sentences yet.':filter==='learned'?'No learned words yet.':filter==='active'?'No words to learn.':'Translate a word to start.'}</p>}</>}</div>),[filter,words,filtered,loadFailed,copied,busy,blocked,translating,reduceMotion,userId,pendingDeletes]);
+ <div className="wf-entry-actions" role="group" aria-label={"Actions for "+word.en}>{kind==='word'&&<button type="button" className="wf-entry-icon wf-entry-check" data-learned={word.kept} title={word.kept?'Return to practice':'Mark as learned'} aria-label={'Learned: '+word.en} aria-pressed={word.kept} aria-describedby="wf-learned-help" disabled={busy||blocked||translating} onClick={()=>void toggleLearned(word)}><CircleCheck size={18} aria-hidden="true"/></button>}<button type="button" className="wf-entry-icon wf-entry-delete" title="Delete" aria-label={"Delete: "+word.en} disabled={blocked||translating||pendingDeletes.has(word)||(busy&&!pendingDeletes.size)} onClick={e=>void deleteEntry(word,e.currentTarget.closest("li"))}><Trash2 size={17}/></button></div>
+ </li>)}</ul>{filtered.length===0&&<p className="wf-empty wf-collection-empty">{filter==='sentences'?'No sentences yet.':'Translate a word to start.'}</p>}</>}</div>),[filter,words,filtered,loadFailed,copied,busy,blocked,translating,reduceMotion,userId,pendingDeletes]);
  return <div className="wf-workspace" data-sidebar-collapsed={collapsed&&!railHover} data-sidebar-pinned={ !collapsed }>
  <nav ref={railRef} aria-label="Learning views" className="wf-sidebar" id="wf-navigation" onPointerEnter={e=>{if(e.pointerType==='mouse'&&window.matchMedia('(hover:hover) and (min-width:761px)').matches)setRailHover(true);}} onPointerLeave={()=>setRailHover(false)} data-pointer-inside={railHover}><div className="wf-sidebar-top"><div className="wf-sidebar-brand"><img src="./icon.svg" alt="" width="34" height="34"/><span>WordFlow</span></div><button type="button" className="wf-sidebar-toggle" aria-label={collapsed?"Pin navigation":"Unpin navigation"} aria-pressed={!collapsed} aria-controls="wf-navigation" title={collapsed?"Pin navigation":"Unpin navigation"} onClick={e=>{setCollapsed(v=>!v);if(e.detail>0)e.currentTarget.blur();}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>{!collapsed&&<path d="M6 5h2v14H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none"/>}</svg></button></div>{nav.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={view===id?'page':undefined} onClick={()=>{stopSpeech();setView(id);}} className={"wf-nav-button"+(id==='settings'?' wf-nav-settings':'')}><Icon size={20}/><span className="wf-nav-label">{label}</span></button>)}<span ref={indicatorRef} className="wf-nav-active wf-nav-slider" aria-hidden="true"/></nav>
  <nav className="wf-mobile-nav" aria-label="Main navigation">{nav.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} aria-current={view===id?'page':undefined} onClick={()=>{if(view!==id){stopSpeech();setView(id);}}}><span className="wf-mobile-nav-icon"><Icon size={23} strokeWidth={view===id?2.15:1.75}/></span><span className="wf-mobile-nav-label">{id==='vocabulary'?'Words':label}</span></button>)}</nav>
@@ -313,7 +317,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  </div>:<>
  <section className="wf-panel wf-translator" aria-label="Translate and save"><p id="wf-studio-intro" style={{margin:"0 0 8px",fontSize:13,lineHeight:1.45,color:"var(--muted)"}}><strong style={{color:"var(--ink)",fontWeight:700}}>Translate. Save. Learn.</strong>{" "}Your translations are saved in My Collection. Practice words in Learn and track progress in Profile.</p><form noValidate autoComplete="off" onSubmit={translateInput} className="wf-translate-form"><textarea ref={sourceRef} id="wf-source" rows={1} autoComplete="off" dir="auto" aria-label="Translate and save a word or sentence" aria-describedby="wf-studio-intro" value={source} onChange={e=>setSource(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}} maxLength={500} required placeholder="Type a word or sentence…" disabled={translating}/><button className="wf-primary wf-translate-button" aria-busy={translating} disabled={translating||busy||blocked||words===null||!source.trim()}>{translating?<><LoaderCircle size={18} className="wf-pronounce-spinner"/>Translating</>:'Translate'}</button></form></section>
- <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading wf-collection-heading" onKeyDown={e=>{if(e.key==='Escape'&&statusOpen){setStatusOpen(false);statusButtonRef.current?.focus();}}}><div className="wf-collection-heading-row"><h3 id="wf-library-title">My Collection</h3><div className="wf-collection-controls"><div className="wf-segments" role="group" aria-label="Collection type">{(['words','sentences'] as const).map(id=><button type="button" key={id} aria-pressed={collectionTab===id} onClick={()=>{if(collectionTab!==id){stopSpeech();setCollectionTab(id);setStatusOpen(false);}}}>{id==='words'?'Words':'Sentences'}</button>)}</div>{collectionTab==='words'&&<button ref={statusButtonRef} type="button" className="wf-collection-filter" data-filtered={learningStatus!=='all'} aria-label={'Learning status: '+statusLabels[learningStatus]} aria-expanded={statusOpen} aria-controls={statusOpen?'wf-status-options':undefined} onClick={()=>setStatusOpen(open=>!open)}><SlidersHorizontal size={15}/><span>{statusLabels[learningStatus]}</span><ChevronDown size={13}/></button>}</div></div>{collectionTab==='words'&&statusOpen&&<div id="wf-status-options" className="wf-collection-status-options" role="group" aria-label="Filter by learning status">{(['all','active','learned'] as const).map(status=><button key={status} type="button" aria-pressed={learningStatus===status} onClick={()=>{if(learningStatus!==status){stopSpeech();setLearningStatus(status);}setStatusOpen(false);statusButtonRef.current?.focus();}}>{statusLabels[status]}{learningStatus===status&&<Check size={14}/>}</button>)}</div>}</div>
+ <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading wf-collection-heading"><div className="wf-collection-heading-row"><h3 id="wf-library-title">My Collection</h3><div className="wf-segments" role="group" aria-label="Collection type">{(['words','sentences'] as const).map(id=><button type="button" key={id} aria-pressed={collectionTab===id} onClick={()=>{if(collectionTab!==id){stopSpeech();setCollectionTab(id);}}}>{id==='words'?'Words':'Sentences'}</button>)}</div></div>{collectionTab==='words'&&<p id="wf-learned-help" className="wf-learned-help"><CircleCheck size={15} aria-hidden="true"/><span>Mark words you know as learned.</span></p>}</div>
  {collectionList}
  </section></>}
  </motion.div></section>{undos.length>0&&<div key="undo-stack" ref={undoStackRef} className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">

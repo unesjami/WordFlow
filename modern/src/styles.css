@@ -1126,18 +1126,14 @@ body{min-width:0}
 .wf-library-panel .wf-entry[data-dissolving=true]{visibility:hidden;pointer-events:none;min-height:0;overflow:hidden;content-visibility:visible;contain-intrinsic-size:none;transition:none}
 .wf-library-scroll:has(.wf-entry[data-dissolving=true]){overflow-anchor:none}
 
-/* Collection types are primary; learning status is a compact, separate filter. */
+/* Two collection tabs; learning status lives on each individual word. */
 .wf-library-panel .wf-collection-heading{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .wf-collection-heading-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-width:0}
-.wf-collection-controls{display:flex;align-items:center;gap:8px;min-width:0}
-.wf-library-panel .wf-collection-controls .wf-segments{width:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 auto}
-.wf-collection-filter{display:flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:40px;padding:0 9px;border-radius:9px;color:var(--muted);font-size:12px;font-weight:650;white-space:nowrap;transition:color .16s,background .16s}
-.wf-collection-filter svg{flex:none}
-.wf-collection-filter:hover,.wf-collection-filter[aria-expanded=true],.wf-collection-filter[data-filtered=true]{color:var(--accent);background:var(--soft)}
-.wf-collection-status-options{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;padding:4px 0}
-.wf-collection-status-options button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:5px 10px;border-radius:8px;font-size:12px;color:var(--muted);white-space:nowrap}
-.wf-collection-status-options button[aria-pressed=true],.wf-collection-status-options button:hover{background:var(--soft);color:var(--accent)}
+.wf-library-panel .wf-collection-heading-row .wf-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:auto}
+.wf-learned-help{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:600;line-height:1.4;margin:0;padding:2px 0 4px}
+.wf-learned-help svg{flex:none;color:var(--accent)}
 .wf-library-panel .wf-entry-check[data-learned=true]{color:var(--accent)}
+.wf-library-panel .wf-entry-check[data-learned=true] svg circle{fill:var(--wf-primary-color);stroke:var(--wf-primary-color)}
+.wf-library-panel .wf-entry-check[data-learned=true] svg path{stroke:#fff}
 .wf-learned-label{display:inline-block;margin-inline-start:8px;color:var(--accent);font-family:inherit;font-size:10px;font-weight:650;white-space:nowrap;vertical-align:baseline}
-@media(max-width:760px){.wf-collection-heading-row{flex-direction:column;align-items:stretch;gap:8px}.wf-collection-controls{width:100%;gap:4px}.wf-collection-filter{padding-inline:6px;min-height:44px}.wf-collection-status-options{justify-content:flex-end}.wf-learned-label{margin-inline-start:5px}}
-@media(pointer:coarse){.wf-collection-filter,.wf-collection-status-options button{min-height:44px}}
+@media(max-width:760px){.wf-collection-heading-row{flex-direction:column;align-items:stretch;gap:8px}.wf-library-panel .wf-collection-heading-row .wf-segments{width:100%}.wf-learned-help{padding-inline:4px}.wf-learned-label{margin-inline-start:5px}}

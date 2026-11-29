@@ -1,22 +1,17 @@
 import {describe,it,expect} from 'vitest';
 import {matchesCollection} from './model';
-describe('collection status filters',()=>{
- it('shows both learned and unlearned vocabulary by default',()=>{
-  expect(matchesCollection('word',true,'words','all')).toBe(true);
-  expect(matchesCollection('word',false,'words','all')).toBe(true);
-  expect(matchesCollection('sentence',false,'words','all')).toBe(false);
+import type {Word} from '../../domain';
+import {entryKind} from '../../domain';
+describe('collection tabs',()=>{
+ it('keeps learned and unlearned words visible together',()=>{
+  const words:Word[]=[{en:'Beautiful',fa:'زیبا',kept:false,timestamp:1},{en:'Success',fa:'موفقیت',kept:true,timestamp:2}];
+  expect(words.filter(word=>matchesCollection(entryKind(word),'words'))).toEqual(words);
+  expect(words.filter(word=>matchesCollection(entryKind(word),'sentences'))).toEqual([]);
  });
- it('filters the existing learned flag without modifying vocabulary',()=>{
-  expect(matchesCollection('word',true,'words','learned')).toBe(true);
-  expect(matchesCollection('word',false,'words','learned')).toBe(false);
-  expect(matchesCollection('word',true,'words','active')).toBe(false);
-  expect(matchesCollection('word',false,'words','active')).toBe(true);
- });
- it('never filters sentences by learning status',()=>{
-  for(const status of ['all','active','learned'] as const){
-   expect(matchesCollection('sentence',false,'sentences',status)).toBe(true);
-   expect(matchesCollection('sentence',true,'sentences',status)).toBe(true);
-   expect(matchesCollection('word',true,'sentences',status)).toBe(false);
-  }
+ it('separates sentences from words without learning-status filters',()=>{
+  expect(matchesCollection('sentence','sentences')).toBe(true);
+  expect(matchesCollection('sentence','words')).toBe(false);
+  expect(matchesCollection('word','sentences')).toBe(false);
+  expect(matchesCollection('word','words')).toBe(true);
  });
 });
