@@ -882,6 +882,20 @@ html.wf-booting #wf-startup-skeleton{display:grid;visibility:visible;position:fi
 .wf-sk-sidebar i{height:32px}.wf-sk-main>i:first-child{width:150px;height:24px}.wf-sk-main>i:nth-child(2){height:48px}.wf-sk-main section{display:grid;gap:22px;padding:22px;border:1px solid rgba(130,145,145,.18);border-radius:14px}.wf-sk-main section i{height:23px}
 @media(max-width:600px){html.wf-booting #wf-startup-skeleton{gap:8px}.wf-sk-sidebar,.wf-sk-main{padding:12px}}
 </style>
+<style id="wf-subtle-settings-surfaces">
+/* Quiet, theme-relative settings surfaces; no extra blur or shadow. */
+#view-settings .wf-setting-card{
+  background:color-mix(in srgb,var(--card-bg) 32%,transparent);
+  border-color:color-mix(in srgb,var(--border) 48%,transparent);
+  box-shadow:none;
+}
+#view-settings .wf-setting-row{
+  border-top-color:color-mix(in srgb,var(--border) 55%,transparent);
+}
+body.dark-mode #view-settings .wf-setting-card{
+  background:color-mix(in srgb,var(--card-bg) 24%,transparent);
+}
+</style>
 </head>
 <body>
 <div id="wf-startup-skeleton" role="status" aria-label="Loading WordFlow"><div class="wf-sk-sidebar"><i></i><i></i><i></i><i></i></div><div class="wf-sk-main"><i></i><i></i><section><i></i><i></i><i></i><i></i><i></i><i></i></section></div></div>
