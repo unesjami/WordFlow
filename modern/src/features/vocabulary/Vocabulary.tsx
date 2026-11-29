@@ -102,11 +102,11 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  },[userId,reload]);
  async function copy(text:string,key:string){try{await navigator.clipboard.writeText(text);const previous=copyTimers.current.get(key);if(previous)clearTimeout(previous);const stamp=Date.now();setCopied(items=>({...items,[key]:stamp}));copyTimers.current.set(key,setTimeout(()=>{copyTimers.current.delete(key);setCopied(items=>{if(items[key]!==stamp)return items;const next={...items};delete next[key];return next;});},2000));}catch{setError('Could not copy.');}}
 
- async function persist(next:Word[],_success:string):Promise<boolean>{
+ async function persist(next:Word[],_success:string,afterSave?:()=>Promise<void>):Promise<boolean>{
    if(locked.current||blocked||!snapshot.current)return false;
    locked.current=true;setBusy(true);setError('');
    const current=generation.current;
-   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true);await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;setWords(next);setSyncStatus('Pending sync');return true;});}
+   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true);await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;if(afterSave){try{await afterSave();}catch{/* Visual feedback must not affect an already saved change. */}}if(generation.current!==current)return false;setWords(next);setSyncStatus('Pending sync');return true;});}
    catch(e){if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Save failed. Reload before retrying.');}return false;}
    finally{if(generation.current===current){locked.current=false;setBusy(false);}}
  }
@@ -163,14 +163,24 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const local=snapshot.current;if(!local||locked.current||blocked||translationRequest.current)return;
   const word=local.words[index];if(!word)return;
   const scope=deletionScope.current,scroll=row?.closest<HTMLElement>('.wf-library-scroll');
-  let dust:ReturnType<typeof captureDust>=null;
-  stopDeletionEffect.current?.();stopDeletionEffect.current=null;
-  if(row&&scroll&&!reduceMotion)try{dust=captureDust(row);}catch{/* Visual feedback must never block deletion. */}
   stopSpeech();
-  if(await persist(removeWord(local.words,index),'Deleted.')){
-   if(dust&&scroll?.isConnected&&deletionScope.current===scope&&!document.hidden){
-    try{stopDeletionEffect.current=playDust(dust,scroll);}catch{/* Deletion was already saved. */}
-   }
+  // Commit the data first. Keep the original row footprint until its particles
+  // finish, then update the list. Never animate a failed save.
+  const dissolve=async()=>{
+   if(!row?.isConnected||!scroll?.isConnected||reduceMotion||document.hidden||deletionScope.current!==scope)return;
+   const dust=captureDust(row,scroll);
+   if(!dust?.particles.length)return;
+   await new Promise<void>(resolve=>{
+    let done=false;
+    const finish=()=>{if(done)return;done=true;resolve();};
+    try{
+     row.style.visibility='hidden';
+     stopDeletionEffect.current=playDust(dust,scroll,60,finish);
+    }catch{row.style.visibility='';finish();}
+   });
+   stopDeletionEffect.current=null;
+  };
+  if(await persist(removeWord(local.words,index),'Deleted.',dissolve)){
    const now=Date.now();setUndoNow(now);
    setUndos(items=>[...items,{id:crypto.randomUUID(),word,index,expires:now+5000}]);
   }

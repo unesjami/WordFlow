@@ -1,11 +1,23 @@
 // Pixel-derived text dissolution, independently implemented for the browser.
 type Particle={x:number;y:number;vx:number;vy:number;delay:number;life:number;size:number;color:string};
 export type DustSnapshot={left:number;top:number;width:number;height:number;particles:Particle[];surface?:boolean};
-export function captureDust(row:HTMLElement):DustSnapshot|null{
+export function captureDust(row:HTMLElement,scroll:HTMLElement):DustSnapshot|null{
  const box=row.getBoundingClientRect(),width=Math.ceil(box.width),height=Math.ceil(box.height);
  if(!width||!height||width*height>400000)return null;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ // Reconstruct the actual row surface, not the enclosing collection card.
+ let surface:HTMLElement|null=row;
+ while(surface){
+  const color=getComputedStyle(surface).backgroundColor;
+  if(color!=='transparent'&&!/^rgba\([^)]*,\s*0\)$/.test(color)){ctx.fillStyle=color;ctx.fillRect(0,0,width,height);break;}
+  surface=surface.parentElement;
+ }
+ const rowStyle=getComputedStyle(row);
+ const border=parseFloat(rowStyle.borderBottomWidth);
+ if(border>0&&rowStyle.borderBottomStyle!=='none'){
+  ctx.fillStyle=rowStyle.borderBottomColor;ctx.fillRect(0,height-border,width,border);
+ }
  for(const el of row.querySelectorAll<HTMLElement>('.wf-entry-english>span,.wf-entry-persian>span,.wf-entry-example')){
   const style=getComputedStyle(el),walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
   ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
@@ -19,11 +31,45 @@ export function captureDust(row:HTMLElement):DustSnapshot|null{
    flush();
   }
  }
+ // Draw the visible Lucide controls using their real SVG geometry and color.
+ for(const svg of row.querySelectorAll<SVGSVGElement>('button svg')){
+  const bounds=svg.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)continue;
+  for(const shape of svg.querySelectorAll<SVGGeometryElement>('path,rect,circle,ellipse,line,polyline,polygon')){
+   const matrix=shape.getScreenCTM();if(!matrix)continue;
+   const style=getComputedStyle(shape);
+   if(style.visibility==='hidden'||style.display==='none')continue;
+   const path=new Path2D();
+   const n=(name:string)=>Number(shape.getAttribute(name)||0);
+   switch(shape.localName){
+    case 'path':{const data=shape.getAttribute('d');if(data)path.addPath(new Path2D(data));break;}
+    case 'rect':{const radius=Math.min(n('rx'),n('width')/2,n('height')/2);path.roundRect(n('x'),n('y'),n('width'),n('height'),radius);break;}
+    case 'circle':path.arc(n('cx'),n('cy'),n('r'),0,Math.PI*2);break;
+    case 'ellipse':path.ellipse(n('cx'),n('cy'),n('rx'),n('ry'),0,0,Math.PI*2);break;
+    case 'line':path.moveTo(n('x1'),n('y1'));path.lineTo(n('x2'),n('y2'));break;
+    default:{
+     const points=(shape.getAttribute('points')??'').trim().split(/[\s,]+/).map(Number);
+     if(points.length>=2){path.moveTo(points[0],points[1]);for(let j=2;j+1<points.length;j+=2)path.lineTo(points[j],points[j+1]);if(shape.localName==='polygon')path.closePath();}
+    }
+   }
+   ctx.save();ctx.setTransform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e-box.left,matrix.f-box.top);
+   if(style.fill!=='none'){ctx.fillStyle=style.fill;ctx.fill(path);}
+   if(style.stroke!=='none'&&parseFloat(style.strokeWidth)>0){ctx.strokeStyle=style.stroke;ctx.lineWidth=parseFloat(style.strokeWidth);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke(path);}
+   ctx.restore();
+  }
+ }
+ const clip=scroll.getBoundingClientRect();
+ const xStart=Math.max(0,Math.ceil(clip.left-box.left)),xEnd=Math.min(width,Math.floor(clip.right-box.left));
+ const yStart=Math.max(0,Math.ceil(clip.top-box.top)),yEnd=Math.min(height,Math.floor(clip.bottom-box.top));
+ const visibleWidth=xEnd-xStart,visibleHeight=yEnd-yStart;
+ if(visibleWidth<=0||visibleHeight<=0)return null;
  const pixels=ctx.getImageData(0,0,width,height).data,particles:Particle[]=[];
- const step=Math.max(1,Math.ceil(Math.sqrt(width*height/18000)));
- for(let y=0;y<height;y+=step)for(let x=0;x<width;x+=step){const k=(y*width+x)*4;if(pixels[k+3]<65)continue;const rand=Math.random();particles.push({x,y,vx:-28-Math.random()*100,vy:(Math.random()-.55)*90,delay:x/width*.06+Math.random()*.04,life:.23+Math.random()*.25,size:step*(.7+rand*.6),color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});}
- if(particles.length>650){const stride=Math.ceil(particles.length/650);return {left:box.left,top:box.top,width,height,particles:particles.filter((_,i)=>i%stride===0)};}
- return {left:box.left,top:box.top,width,height,particles};
+ const step=Math.max(2,Math.ceil(Math.sqrt(visibleWidth*visibleHeight/4200)));
+ for(let y=yStart;y<yEnd;y+=step)for(let x=xStart;x<xEnd;x+=step){
+  const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
+  particles.push({x:x-xStart,y:y-yStart,vx:-24-Math.random()*100,vy:(Math.random()-.5)*100,delay:(x-xStart)/visibleWidth*.12+Math.random()*.08,life:.30+Math.random()*.30,size:step,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+pixels[k+3]/255+')'});
+ }
+ return {left:box.left+xStart,top:box.top+yStart,width:visibleWidth,height:visibleHeight,particles,surface:true};
 }
 // Reconstruct the small toast surface at native CSS pixel resolution. No DOM
 // screenshot library, remote assets or additional dependency are required.
@@ -70,15 +116,15 @@ export function captureUndoDust(card:HTMLElement):DustSnapshot|null{
  }
  return {left:box.left,top:box.top+yStart,width,height:visibleHeight,particles,surface:true};
 }
-export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60):()=>void{
- if(!snapshot.particles.length||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{};
+export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60,onComplete:()=>void=()=>{}):()=>void{
+ if(!snapshot.particles.length||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches){onComplete();return ()=>{};}
  const pad=36,canvas=document.createElement('canvas'),w=snapshot.width+pad*2,h=snapshot.height+pad*2;
  const left=snapshot.left-pad,top=snapshot.top-pad,clip=scroll?.getBoundingClientRect()??{top:0,left:0,right:window.innerWidth,bottom:window.innerHeight};
  canvas.width=w;canvas.height=h;
  Object.assign(canvas.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px',pointerEvents:'none',zIndex:String(zIndex),clipPath:'inset('+Math.max(0,clip.top-top)+'px '+Math.max(0,left+w-clip.right)+'px '+Math.max(0,top+h-clip.bottom)+'px '+Math.max(0,clip.left-left)+'px)'});
- canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(!ctx)return ()=>{};
+ canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(!ctx){onComplete();return ()=>{};}
  document.body.append(canvas);let frame=0,stopped=false;const start=performance.now();
- const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.remove();scroll?.removeEventListener('scroll',stop);window.removeEventListener('resize',stop);document.removeEventListener('visibilitychange',stop);};
+ const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.remove();scroll?.removeEventListener('scroll',stop);window.removeEventListener('resize',stop);document.removeEventListener('visibilitychange',stop);onComplete();};
  scroll?.addEventListener('scroll',stop,{passive:true});window.addEventListener('resize',stop,{passive:true});document.addEventListener('visibilitychange',stop);
  const draw=(now:number)=>{if(stopped||(scroll&&!scroll.isConnected)){stop();return;}const elapsed=(now-start)/1000;ctx.clearRect(0,0,w,h);let alive=false;
  for(const p of snapshot.particles){const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;alive=true;ctx.globalAlpha=1-f*f;ctx.fillStyle=p.color;const size=snapshot.surface?p.size*Math.max(.3,1-f*.7):p.size;ctx.fillRect(pad+p.x+p.vx*t*t,pad+p.y+p.vy*t-20*t*t,size,size);}
