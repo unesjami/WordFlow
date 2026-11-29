@@ -924,3 +924,26 @@ body{min-width:0}
  .wf-undo-stack-card .wf-undo-track>div{transition:transform .25s linear}
  .wf-undo-ring-fg{transition:stroke-dashoffset .25s linear}
 }
+
+/* One compositor-friendly sliding cutout, independent from the tab buttons. */
+.wf-sidebar{isolation:isolate}
+@media(min-width:761px){.wf-sidebar{position:relative}}
+.wf-sidebar>.wf-nav-slider{
+ position:absolute;inset:auto;left:0;top:0;z-index:0;
+ visibility:hidden;pointer-events:none;
+ transition:transform 320ms cubic-bezier(.22,.8,.25,1);
+ will-change:transform;
+}
+.wf-sidebar>.wf-sidebar-top,.wf-sidebar>.wf-nav-button{z-index:1}
+.wf-sidebar>.wf-nav-button{
+ background:transparent;
+ transition:color 180ms ease,background-color 180ms ease;
+}
+.wf-sidebar>.wf-nav-button[aria-current=page],
+.wf-sidebar>.wf-nav-button[aria-current=page]:hover{background:transparent}
+.wf-sidebar>.wf-nav-button[aria-current=page]:focus-visible{
+ outline:2px solid var(--accent);outline-offset:-3px;
+}
+@media(prefers-reduced-motion:reduce){
+ .wf-sidebar>.wf-nav-slider{transition:none;will-change:auto}
+}
