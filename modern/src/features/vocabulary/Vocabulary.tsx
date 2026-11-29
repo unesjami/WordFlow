@@ -179,7 +179,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <div className="wf-undo-description"><span role="status">{entryKind(item.word)==='sentence'?'Sentence deleted':'Word deleted'}</span></div>
  <button type="button" tabIndex={hidden?-1:0} disabled={hidden||busy||blocked||translating} aria-label={"Undo deletion of "+item.word.en} onClick={()=>void restoreEntry(item.id)}>Undo</button>
  <span className="wf-undo-count" aria-hidden="true"><svg viewBox="0 0 28 28" className="wf-undo-ring"><circle cx="14" cy="14" r="11" className="wf-undo-ring-bg"/><circle cx="14" cy="14" r="11" pathLength="1" strokeDasharray="1" strokeDashoffset={1-remaining/5000} className="wf-undo-ring-fg"/></svg><span>{Math.ceil(remaining/1000)}</span></span>
- <div className="wf-undo-track" aria-hidden="true"><div style={{transform:'scaleX('+remaining/5000+')'}}/></div>
+
  </motion.div>;})}</AnimatePresence></motion.div>
  
  </motion.div>}</AnimatePresence></div>;
