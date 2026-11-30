@@ -55,8 +55,9 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
    const player=new Audio(url);audio=player;
    const current=()=>id===request&&audio===player;
-   const fallback=()=>{if(!current())return;clearTimeout(timer);audio=null;player.pause();player.removeAttribute('src');player.load();playNext();};
-   player.onplaying=()=>{if(current()){if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
+   let started=false;
+   const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;player.pause();player.removeAttribute('src');player.load();playNext();};
+   player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
    player.onended=()=>{if(current()){clearTimeout(timer);audio=null;publish('idle',null);}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
    void player.play().catch(fallback);
@@ -75,7 +76,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
-  const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined,undefined];
+  const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined];
   let index=0;
   function play(){
    if(id!==request)return;
@@ -84,20 +85,24 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
    utterance.rate=.96;utterance.pitch=1;utterance.volume=1;active=utterance;
    const current=()=>id===request&&active===utterance;
-   // Some Chromium/system voices interrupt after onstart. Recover from
-   // both startup and mid-play failures; do not surface transient errors.
+   // Never replay an utterance that already produced speech. Only recover
+   // before playback begins, otherwise the learner hears multiple voices.
+   let started=false;
    const fallback=()=>{
     if(!current())return;
+    if(started||synth.speaking){stopSpeech();return;}
     clearTimeout(timer);active=null;
+    utterance.onstart=null;utterance.onend=null;utterance.onerror=null;utterance.onboundary=null;
     try{synth.cancel();}catch{}
     publish('loading',key);
     // Allow the cancel event to settle before queuing another utterance.
     timer=setTimeout(()=>{if(id===request){try{if(synth.paused)synth.resume();}catch{}play();}},120);
    };
-   utterance.onstart=()=>{if(current()){clearTimeout(timer);publish('playing',key);timer=setTimeout(fallback,Math.min(90000,Math.max(12000,value.length*180)));}};
+   const markStarted=()=>{if(current()&&!started){started=true;clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};
+   utterance.onstart=markStarted;utterance.onboundary=markStarted;
    utterance.onend=()=>{if(current()){if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);active=null;publish('idle',null);}};
    utterance.onerror=fallback;
-   timer=setTimeout(fallback,2500);
+   timer=setTimeout(fallback,4000);
    // Invoke directly in the click handler, before any asynchronous network lookup.
    try{if(synth.paused)synth.resume();synth.speak(utterance);}catch{fallback();}
   }

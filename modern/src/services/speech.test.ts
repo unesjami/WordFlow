@@ -28,14 +28,19 @@ describe('interrupted speech recovery',()=>{
   vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
   return {spoken,synth};
  }
- it('retries automatically after an interruption during playback',()=>{
+ it('never replays with another voice after speech has started',()=>{
   const {spoken,synth}=setup(),error=vi.fn();
   speakEnglish('I like apples.',error,'test');
   expect(synth.cancel).not.toHaveBeenCalled();
   spoken[0].onstart?.();spoken[0].onerror?.();
-  expect(error).not.toHaveBeenCalled();
-  expect(getSpeechState().phase).toBe('loading');
-  vi.advanceTimersByTime(120);
+  vi.advanceTimersByTime(5000);
+  expect(spoken).toHaveLength(1);
+  expect(getSpeechState().phase).toBe('idle');expect(error).not.toHaveBeenCalled();
+ });
+ it('retries only when a voice fails before playback starts',()=>{
+  const {spoken}=setup(),error=vi.fn();
+  speakEnglish('I like apples.',error,'test');
+  spoken[0].onerror?.();vi.advanceTimersByTime(120);
   expect(spoken).toHaveLength(2);
   spoken[1].onstart?.();spoken[1].onend?.();
   expect(getSpeechState().phase).toBe('idle');expect(error).not.toHaveBeenCalled();

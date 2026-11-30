@@ -13,7 +13,7 @@ import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
 import {saveWord,removeWordReference} from './model';
-import {translate,detectLanguage} from '../../services/translation';
+import {translate,detectLanguage,savedTranslation} from '../../services/translation';
 import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
 const MemorizePanel=lazy(()=>import('../learning/MemorizePanel').then(module=>({default:module.MemorizePanel})));
@@ -81,7 +81,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const controller=new AbortController();translationRequest.current=controller;setTranslating(true);setError('');
   const text=source.trim(),language=detectLanguage(text),current=generation.current;
   try{
-   const result=await translate(text,language,language==='en'?'fa':'en',controller.signal);
+   const result=savedTranslation(snapshot.current?.words??[],text,language)??await translate(text,language,language==='en'?'fa':'en',controller.signal);
    if(controller.signal.aborted||generation.current!==current)return;
    const latest=snapshot.current;if(!latest)throw Error('Vocabulary unavailable. Reload and retry.');
    const english=language==='en'?text:result;
