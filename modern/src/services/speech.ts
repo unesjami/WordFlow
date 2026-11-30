@@ -18,9 +18,19 @@ export function stopSpeech(){
  if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();}
  const wasActive=!!active;active=null;
  if(phase!=='idle'||owner!==null)publish('idle',null);
- if(typeof window!=='undefined'){const synth=window.speechSynthesis;if(synth&&(wasActive||synth.speaking||synth.pending||synth.paused)){try{synth.cancel();}catch{}}}
+ if(typeof window!=='undefined'){const synth=window.speechSynthesis;if(synth&&(wasActive||synth.speaking||synth.pending)){try{synth.cancel();}catch{}}}
 }
-if(typeof window!=='undefined')window.speechSynthesis?.getVoices();
+// Ask the browser for its voice catalogue before the first click. Some
+// engines populate it asynchronously after the initial getVoices call.
+if(typeof window!=='undefined'){
+ try{
+  const synth=window.speechSynthesis;
+  if(synth){
+   synth.getVoices();
+   synth.addEventListener?.('voiceschanged',()=>{try{synth.getVoices();}catch{}});
+  }
+ }catch{}
+}
 async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]>{
  if(!/^[a-z]+(?:['’-][a-z]+)*$/i.test(value))return [];
  const word=value.toLowerCase();const cached=urls.get(word);if(cached)return [...cached];
@@ -78,10 +88,19 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
   const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined];
   let index=0;
+  const attempted=new Set<string>();
+  // If the catalogue was cold, include newly discovered voices on retry.
+  const refreshChoices=()=>{
+   try{
+    const discovered=preferredVoices(synth.getVoices()).filter(v=>!attempted.has(v.voiceURI)&&!choices.slice(index).some(c=>c?.voiceURI===v.voiceURI));
+    if(discovered.length)choices.splice(index,0,...discovered.slice(0,3));
+   }catch{}
+  };
   function play(){
    if(id!==request)return;
    if(index>=choices.length){fallbackRecorded();return;}
    const voice=choices[index++],utterance=new SpeechSynthesisUtterance(value);
+   if(voice)attempted.add(voice.voiceURI);
    utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
    utterance.rate=.96;utterance.pitch=1;utterance.volume=1;active=utterance;
    const current=()=>id===request&&active===utterance;
@@ -90,21 +109,31 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    let started=false;
    const fallback=()=>{
     if(!current())return;
-    if(started||synth.speaking){stopSpeech();return;}
+    if(started){stopSpeech();return;}
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onend=null;utterance.onerror=null;utterance.onboundary=null;
     try{synth.cancel();}catch{}
     publish('loading',key);
     // Allow the cancel event to settle before queuing another utterance.
-    timer=setTimeout(()=>{if(id===request){try{if(synth.paused)synth.resume();}catch{}play();}},120);
+    timer=setTimeout(()=>{if(id===request){try{synth.resume?.();}catch{}refreshChoices();play();}},120);
    };
    const markStarted=()=>{if(current()&&!started){started=true;clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
    utterance.onend=()=>{if(current()){if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);active=null;publish('idle',null);}};
    utterance.onerror=fallback;
-   timer=setTimeout(fallback,4000);
-   // Invoke directly in the click handler, before any asynchronous network lookup.
-   try{if(synth.paused)synth.resume();synth.speak(utterance);}catch{fallback();}
+   // 'speaking' can be true while the platform is still initializing.
+   // Give that engine time to emit onstart, rather than cancelling it.
+   // If it never reports playback, stop silently instead of risking a duplicate.
+   const watchStartup=()=>{
+    if(!current()||started)return;
+    if(synth.speaking){
+     timer=setTimeout(()=>{if(current()&&!started){if(synth.speaking)stopSpeech();else fallback();}},4500);
+    }else fallback();
+   };
+   timer=setTimeout(watchStartup,2500);
+   // Keep the first speak() inside the user's click. Resume even when
+   // paused is incorrectly reported false by the platform.
+   try{synth.resume?.();synth.speak(utterance);}catch{fallback();}
   }
   play();
  };

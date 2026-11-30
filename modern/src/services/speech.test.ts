@@ -72,3 +72,33 @@ describe('natural voice priority',()=>{
   expect(spoken[2].voice).toEqual(natural);
  });
 });
+
+describe('cold audio startup',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('lets a slow starting voice finish initialization on the first click',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';onstart?:()=>void;onend?:()=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('Google US English','en-US')],speak:(u:Utterance)=>{spoken.push(u);synth.speaking=true;},cancel:vi.fn(),resume:vi.fn(),speaking:false,paused:false,pending:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Apple',vi.fn(),'cold');
+  expect(spoken).toHaveLength(1);expect(synth.resume).toHaveBeenCalled();
+  vi.advanceTimersByTime(3000);
+  expect(synth.cancel).not.toHaveBeenCalled();
+  spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.();
+  vi.advanceTimersByTime(8000);expect(spoken).toHaveLength(1);expect(getSpeechState().phase).toBe('idle');
+ });
+ it('recovers from an explicit pre-start error even when speaking is stale and voices arrive late',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onerror?:()=>void;onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];let voices:SpeechSynthesisVoice[]=[];
+  const synth={getVoices:()=>voices,speak:(u:Utterance)=>{spoken.push(u);synth.speaking=true;},cancel:vi.fn(()=>{synth.speaking=false;}),resume:vi.fn(),speaking:false,paused:false,pending:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('First click',vi.fn(),'cold');
+  voices=[voice('Natural English','en-US')];
+  spoken[0].onerror?.();vi.advanceTimersByTime(120);
+  expect(spoken).toHaveLength(2);expect(spoken[1].voice).toEqual(voices[0]);
+  spoken[1].onstart?.();synth.speaking=false;spoken[1].onend?.();
+  expect(getSpeechState().phase).toBe('idle');
+ });
+});
