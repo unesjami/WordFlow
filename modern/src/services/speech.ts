@@ -89,6 +89,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined];
   let index=0;
   const attempted=new Set<string>();
+  const retriedCold=new Set<string>();
   // If the catalogue was cold, include newly discovered voices on retry.
   const refreshChoices=()=>{
    try{
@@ -100,6 +101,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    if(id!==request)return;
    if(index>=choices.length){fallbackRecorded();return;}
    const voice=choices[index++],utterance=new SpeechSynthesisUtterance(value);
+   const voiceKey=voice?.voiceURI??'implicit-English';
    if(voice)attempted.add(voice.voiceURI);
    utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
    utterance.rate=.96;utterance.pitch=1;utterance.volume=1;active=utterance;
@@ -107,33 +109,47 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    // Never replay an utterance that already produced speech. Only recover
    // before playback begins, otherwise the learner hears multiple voices.
    let started=false;
-   const fallback=()=>{
+   const fallback=(retryCold=false)=>{
     if(!current())return;
     if(started){stopSpeech();return;}
+    // A cold engine may acknowledge a request without producing audio.
+    // Retry the same voice once before trying a different one.
+    if(retryCold&&!retriedCold.has(voiceKey)){
+     retriedCold.add(voiceKey);
+     choices.splice(index,0,voice);
+    }
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onend=null;utterance.onerror=null;utterance.onboundary=null;
     try{synth.cancel();}catch{}
     publish('loading',key);
     // Allow the cancel event to settle before queuing another utterance.
-    timer=setTimeout(()=>{if(id===request){try{synth.resume?.();}catch{}refreshChoices();play();}},120);
+    timer=setTimeout(()=>{if(id===request){try{synth.resume?.();}catch{}if(!retryCold)refreshChoices();play();}},120);
    };
    const markStarted=()=>{if(current()&&!started){started=true;clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
-   utterance.onend=()=>{if(current()){if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}clearTimeout(timer);active=null;publish('idle',null);}};
-   utterance.onerror=fallback;
-   // 'speaking' can be true while the platform is still initializing.
-   // Give that engine time to emit onstart, rather than cancelling it.
-   // If it never reports playback, stop silently instead of risking a duplicate.
+   const queuedAt=performance.now();
+   utterance.onend=event=>{
+    if(!current())return;
+    // An immediate, zero-duration end with no start/boundary is not
+    // successful playback. Do not require a second user click.
+    if(!started&&event?.elapsedTime===0&&performance.now()-queuedAt<200){fallback(true);return;}
+    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}
+    clearTimeout(timer);active=null;publish('idle',null);
+   };
+   utterance.onerror=()=>fallback();
+   // Do not treat the engine's speaking flag as evidence of audible speech.
+   // Once the browser has emitted start/boundary, never restart this request.
    const watchStartup=()=>{
     if(!current()||started)return;
-    if(synth.speaking){
-     timer=setTimeout(()=>{if(current()&&!started){if(synth.speaking)stopSpeech();else fallback();}},4500);
-    }else fallback();
+    if(synth.speaking||synth.pending){
+     try{synth.resume?.();}catch{}
+     timer=setTimeout(()=>{if(current()&&!started)fallback(true);},2000);
+    }else fallback(true);
    };
    timer=setTimeout(watchStartup,2500);
-   // Keep the first speak() inside the user's click. Resume even when
-   // paused is incorrectly reported false by the platform.
-   try{synth.resume?.();synth.speak(utterance);}catch{fallback();}
+   // Queue in the trusted click, then resume the queued utterance. Resuming
+   // an empty engine first can race its initial voice initialization.
+   try{synth.speak(utterance);if(current())synth.resume?.();}catch{fallback();}
   }
   play();
  };

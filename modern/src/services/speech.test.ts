@@ -102,3 +102,38 @@ describe('cold audio startup',()=>{
   expect(getSpeechState().phase).toBe('idle');
  });
 });
+
+describe('silent first-click completion and stalled engine recovery',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const preferred=voice('Google US English','en-US');
+  const synth={getVoices:()=>[preferred,voice('Ordinary English','en-US')],speak:vi.fn((u:Utterance)=>{spoken.push(u);synth.speaking=true;}),cancel:vi.fn(()=>{synth.speaking=false;}),resume:vi.fn(),paused:false,speaking:false,pending:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  return {spoken,synth,preferred};
+ }
+ it('retries the same natural voice after a silent immediate end',()=>{
+  const {spoken,synth,preferred}=setup(),error=vi.fn();
+  speakEnglish('Apple',error,'first');
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(synth.speak.mock.invocationCallOrder[0]).toBeLessThan(synth.resume.mock.invocationCallOrder[0]);
+  spoken[0].onend?.({elapsedTime:0});vi.advanceTimersByTime(120);
+  expect(spoken).toHaveLength(2);expect(spoken[1].voice).toBe(preferred);
+  spoken[1].onstart?.();synth.speaking=false;spoken[1].onend?.({elapsedTime:.5});
+  vi.advanceTimersByTime(10000);expect(spoken).toHaveLength(2);expect(error).not.toHaveBeenCalled();expect(getSpeechState().phase).toBe('idle');
+ });
+ it('recovers a stuck engine without another click and preserves the selected voice',()=>{
+  const {spoken,synth,preferred}=setup();
+  speakEnglish('A short sentence.',vi.fn(),'first');vi.advanceTimersByTime(4620);
+  expect(spoken).toHaveLength(2);expect(spoken[1].voice).toBe(preferred);
+  spoken[1].onstart?.();synth.speaking=false;spoken[1].onend?.({elapsedTime:1});
+  vi.advanceTimersByTime(10000);expect(spoken).toHaveLength(2);
+ });
+ it('does not restart after an actual start even if the end reports zero duration',()=>{
+  const {spoken,synth}=setup();
+  speakEnglish('Apple',vi.fn(),'first');spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:0});
+  vi.advanceTimersByTime(10000);expect(spoken).toHaveLength(1);
+ });
+});
