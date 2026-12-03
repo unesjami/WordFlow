@@ -137,3 +137,48 @@ describe('silent first-click completion and stalled engine recovery',()=>{
   vi.advanceTimersByTime(10000);expect(spoken).toHaveLength(1);
  });
 });
+
+describe('repeat pronunciation',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];const natural=voice('Google US English','en-US');
+  let cancelUntil=0;
+  const synth={getVoices:()=>[natural],speaking:false,pending:false,paused:false,resume:vi.fn(),cancel:vi.fn(()=>{synth.speaking=false;synth.pending=false;cancelUntil=Date.now()+100;}),speak:vi.fn((u:Utterance)=>{if(Date.now()<cancelUntil)throw Error('Native cancel is still settling');spoken.push(u);synth.speaking=true;})};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  return {spoken,synth,natural};
+ }
+ it('plays the same word three times without reloading or changing voices',()=>{
+  const {spoken,synth,natural}=setup();
+  for(let i=0;i<3;i++){
+   speakEnglish('Apple',vi.fn(),'same-button');
+   expect(spoken).toHaveLength(i+1);expect(spoken[i].voice).toBe(natural);
+   spoken[i].onstart?.();synth.speaking=false;spoken[i].onend?.({elapsedTime:.6});
+   expect(getSpeechState()).toEqual({phase:'idle',owner:null});
+  }
+  expect(synth.cancel).not.toHaveBeenCalled();
+ });
+ it('restarts cleanly when clicked during active playback and waits for cancel to settle',()=>{
+  const {spoken,synth,natural}=setup();const error=vi.fn();
+  speakEnglish('Apple',error,'same-button');spoken[0].onstart?.();
+  const staleEnd=spoken[0].onend;
+  speakEnglish('Apple',error,'same-button');
+  expect(spoken).toHaveLength(1);expect(synth.cancel).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(120);expect(spoken).toHaveLength(2);expect(spoken[1].voice).toBe(natural);
+  spoken[1].onstart?.();staleEnd?.({elapsedTime:1});expect(getSpeechState().phase).toBe('playing');
+  synth.speaking=false;spoken[1].onend?.({elapsedTime:.6});
+  expect(getSpeechState().phase).toBe('idle');expect(error).not.toHaveBeenCalled();
+ });
+ it('recovers when the browser finishes without delivering onend',()=>{
+  const {spoken,synth}=setup();speakEnglish('Apple',vi.fn(),'same-button');spoken[0].onstart?.();
+  synth.speaking=false;vi.advanceTimersByTime(900);
+  expect(getSpeechState().phase).toBe('idle');
+  speakEnglish('Apple',vi.fn(),'same-button');expect(spoken).toHaveLength(2);
+ });
+ it('starts only the latest click while a native cancel is settling',()=>{
+  const {spoken}=setup();speakEnglish('Apple',vi.fn(),'one');spoken[0].onstart?.();
+  speakEnglish('Banana',vi.fn(),'two');speakEnglish('Cherry',vi.fn(),'three');
+  vi.advanceTimersByTime(240);expect(spoken.map(u=>u.text)).toEqual(['Apple','Cherry']);
+ });
+});

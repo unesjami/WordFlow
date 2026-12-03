@@ -6,7 +6,7 @@ export function getSpeechState(){return state;}
 export function subscribeSpeech(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn);};}
 function publish(next:SpeechPhase,key:string|null){phase=next;owner=key;state={phase,owner};listeners.forEach(fn=>fn());}
 let audio:HTMLAudioElement|null=null;let lookup:AbortController|null=null;const urls=new Map<string,string[]>();const successfulAudio=new Map<string,string>();const successfulVoice=new Map<string,string>();
-let request=0;let timer:ReturnType<typeof setTimeout>|undefined;let active:SpeechSynthesisUtterance|null=null;
+let request=0;let cancelSettlesAt=0;let canceledEngine:SpeechSynthesis|null=null;let timer:ReturnType<typeof setTimeout>|undefined;let active:SpeechSynthesisUtterance|null=null;
 const quality=/natural|neural|premium|enhanced|google.*english/i;
 const unwanted=/compact|espeak|robot|microsoft david|microsoft mark|google uk english male/i;
 export function preferredVoices(voices:SpeechSynthesisVoice[]){
@@ -16,9 +16,17 @@ function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?20
 export function stopSpeech(){
  request++;clearTimeout(timer);lookup?.abort();lookup=null;
  if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();}
- const wasActive=!!active;active=null;
+ const previous=active;active=null;
+ if(previous){previous.onstart=null;previous.onboundary=null;previous.onend=null;previous.onerror=null;}
  if(phase!=='idle'||owner!==null)publish('idle',null);
- if(typeof window!=='undefined'){const synth=window.speechSynthesis;if(synth&&(wasActive||synth.speaking||synth.pending)){try{synth.cancel();}catch{}}}
+ let canceled=false;
+ if(typeof window!=='undefined'){
+  const synth=window.speechSynthesis;
+  if(synth&&(previous||synth.speaking||synth.pending)){
+   try{synth.cancel();canceled=true;canceledEngine=synth;cancelSettlesAt=Date.now()+120;}catch{}
+  }
+ }
+ return canceled;
 }
 // Ask the browser for its voice catalogue before the first click. Some
 // engines populate it asynchronously after the initial getVoices call.
@@ -44,7 +52,7 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
 }
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null){
  const value=text.trim();if(!value)return;
- stopSpeech();const id=request;publish('loading',key);
+ const canceled=stopSpeech();const id=request;publish('loading',key);
  const synth=window.speechSynthesis;
  const fail=()=>{if(id!==request)return;stopSpeech();onError('Audio temporarily unavailable');};
  let browserTried=false,recordedTried=false;
@@ -125,7 +133,27 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     // Allow the cancel event to settle before queuing another utterance.
     timer=setTimeout(()=>{if(id===request){try{synth.resume?.();}catch{}if(!retryCold)refreshChoices();play();}},120);
    };
-   const markStarted=()=>{if(current()&&!started){started=true;clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},Math.min(90000,Math.max(12000,value.length*180)));}};
+   let playbackStartedAt=0,idleSince:number|null=null;
+   const complete=()=>{
+    if(!current())return;
+    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}
+    clearTimeout(timer);active=null;
+    utterance.onstart=null;utterance.onboundary=null;utterance.onend=null;utterance.onerror=null;
+    publish('idle',null);
+   };
+   // Some engines fail to deliver an end event. Reconcile the native state
+   // so the button is never left stuck on the previous pronunciation.
+   const watchPlayback=()=>{
+    if(!current())return;
+    const now=performance.now();
+    if(synth.speaking===false&&synth.pending===false&&!synth.paused){
+     idleSince??=now;
+     if(now-idleSince>=350){complete();return;}
+    }else idleSince=null;
+    if(now-playbackStartedAt>=Math.min(90000,Math.max(12000,value.length*180))){stopSpeech();return;}
+    timer=setTimeout(watchPlayback,200);
+   };
+   const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
    const queuedAt=performance.now();
    utterance.onend=event=>{
@@ -133,8 +161,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     // An immediate, zero-duration end with no start/boundary is not
     // successful playback. Do not require a second user click.
     if(!started&&event?.elapsedTime===0&&performance.now()-queuedAt<200){fallback(true);return;}
-    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}
-    clearTimeout(timer);active=null;publish('idle',null);
+    complete();
    };
    utterance.onerror=()=>fallback();
    // Do not treat the engine's speaking flag as evidence of audible speech.
@@ -153,5 +180,9 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   }
   play();
  };
- if(synth&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();
+ const begin=()=>{if(id!==request)return;if(synth&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();};
+ // Native cancel() is asynchronous on Chromium. Queuing immediately after
+ // cancel can discard the new utterance along with the old one.
+ const wait=canceled?120:canceledEngine===synth?Math.max(0,Math.min(120,cancelSettlesAt-Date.now())):0;
+ if(wait)timer=setTimeout(begin,wait);else begin();
 }
