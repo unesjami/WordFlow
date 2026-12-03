@@ -1,5 +1,6 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 import {preferredVoices,speakEnglish,stopSpeech,getSpeechState} from './speech';
+import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
  afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
@@ -180,5 +181,53 @@ describe('repeat pronunciation',()=>{
   const {spoken}=setup();speakEnglish('Apple',vi.fn(),'one');spoken[0].onstart?.();
   speakEnglish('Banana',vi.fn(),'two');speakEnglish('Cherry',vi.fn(),'three');
   vi.advanceTimersByTime(240);expect(spoken.map(u=>u.text)).toEqual(['Apple','Cherry']);
+ });
+});
+
+describe('newly saved vocabulary playback',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const natural=voice('Natural English','en-US');
+  let cancelUntil=0;
+  const synth={getVoices:()=>[natural],speaking:false,pending:false,paused:false,resume:vi.fn(),cancel:vi.fn(()=>{synth.speaking=false;synth.pending=false;cancelUntil=Date.now()+100;}),speak:vi.fn((u:Utterance)=>{if(Date.now()<cancelUntil)throw Error('Cancel settling');spoken.push(u);synth.speaking=true;})};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  return {spoken,synth,natural};
+ }
+ it('plays a new word immediately after saving and replays it without reload',()=>{
+  const {spoken,synth,natural}=setup();
+  const old=saveWord([],'Apple','سیب');
+  const added=saveWord(old,'Extraordinary','فوق العاده');
+  for(const word of [old[0],added[1],added[1]]){
+   speakEnglish(word.en,vi.fn(),String(word.en));
+   const u=spoken.at(-1)!;expect(u.text).toBe(word.en);expect(u.voice).toBe(natural);
+   u.onstart?.();synth.speaking=false;u.onend?.({elapsedTime:1});
+  }
+  expect(spoken.map(u=>u.text)).toEqual(['Apple','Extraordinary','Extraordinary']);
+  expect(getSpeechState().phase).toBe('idle');
+ });
+ it('speaks a newly saved sentence, removing invisible direction marks',()=>{
+  const {spoken,synth}=setup();
+  const word=saveWord([],'\u200eI am learning English.\u200f','من انگلیسی یاد می گیرم.')[0];
+  speakEnglish(word.en,vi.fn(),'new');expect(spoken[0].text).toBe('I am learning English.');
+  spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:1});
+ });
+ it('preserves the cancellation deadline when a new word is clicked during recovery',()=>{
+  const {spoken}=setup();speakEnglish('Apple',vi.fn(),'old');spoken[0].onerror?.();
+  const added=saveWord([],'Banana','موز')[0];speakEnglish(added.en,vi.fn(),'new');
+  expect(spoken).toHaveLength(1);vi.advanceTimersByTime(120);
+  expect(spoken.map(u=>u.text)).toEqual(['Apple','Banana']);
+ });
+ it('does not cancel a queued pronunciation when native resume throws',()=>{
+  const {spoken,synth}=setup();synth.resume.mockImplementation(()=>{throw Error('resume unavailable');});
+  speakEnglish('New word',vi.fn(),'new');expect(spoken).toHaveLength(1);
+  expect(synth.cancel).not.toHaveBeenCalled();
+  spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:1});
+  expect(getSpeechState().phase).toBe('idle');
+ });
+ it('exposes a void cleanup function compatible with React effects',()=>{
+  expect(stopSpeech()).toBeUndefined();
  });
 });

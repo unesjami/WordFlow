@@ -13,7 +13,7 @@ export function preferredVoices(voices:SpeechSynthesisVoice[]){
  return voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>score(b)-score(a));
 }
 function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(quality.test(v.name)?80:0)+(unwanted.test(v.name)?-60:0)+(/^en[-_]us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
-export function stopSpeech(){
+function cancelPlayback():boolean{
  request++;clearTimeout(timer);lookup?.abort();lookup=null;
  if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();}
  const previous=active;active=null;
@@ -28,6 +28,8 @@ export function stopSpeech(){
  }
  return canceled;
 }
+// React effect cleanup must return void, not an internal cancellation flag.
+export function stopSpeech():void{cancelPlayback();}
 // Ask the browser for its voice catalogue before the first click. Some
 // engines populate it asynchronously after the initial getVoices call.
 if(typeof window!=='undefined'){
@@ -35,7 +37,6 @@ if(typeof window!=='undefined'){
   const synth=window.speechSynthesis;
   if(synth){
    synth.getVoices();
-   synth.addEventListener?.('voiceschanged',()=>{try{synth.getVoices();}catch{}});
   }
  }catch{}
 }
@@ -51,11 +52,12 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
  return [...result];
 }
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null){
- const value=text.trim();if(!value)return;
- const canceled=stopSpeech();const id=request;publish('loading',key);
- const synth=window.speechSynthesis;
+ const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
+ const canceled=cancelPlayback();const id=request;publish('loading',key);
+ const synth=typeof window!=='undefined'?window.speechSynthesis:undefined;
  const fail=()=>{if(id!==request)return;stopSpeech();onError('Audio temporarily unavailable');};
  let browserTried=false,recordedTried=false;
+ const requestDeadline=Date.now()+18000;
  const recorded=async()=>{
   if(id!==request)return;
   if(recordedTried){fail();return;}recordedTried=true;
@@ -71,14 +73,15 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   const playNext=()=>{
    if(id!==request)return;
    const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
-   const player=new Audio(url);audio=player;
+   let player:HTMLAudioElement;
+   try{player=new Audio(url);}catch{playNext();return;}audio=player;
    const current=()=>id===request&&audio===player;
    let started=false;
    const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;player.pause();player.removeAttribute('src');player.load();playNext();};
    player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
-   player.onended=()=>{if(current()){clearTimeout(timer);audio=null;publish('idle',null);}};
+   player.onended=()=>{if(current()){clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
-   void player.play().catch(fallback);
+   try{void Promise.resolve(player.play()).catch(fallback);}catch{fallback();}
   };playNext();
  };
  const browser=()=>{
@@ -107,6 +110,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   };
   function play(){
    if(id!==request)return;
+   if(Date.now()>=requestDeadline){fallbackRecorded();return;}
    if(index>=choices.length){fallbackRecorded();return;}
    const voice=choices[index++],utterance=new SpeechSynthesisUtterance(value);
    const voiceKey=voice?.voiceURI??'implicit-English';
@@ -128,10 +132,10 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     }
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onend=null;utterance.onerror=null;utterance.onboundary=null;
-    try{synth.cancel();}catch{}
+    try{synth.cancel();canceledEngine=synth;cancelSettlesAt=Date.now()+120;}catch{}
     publish('loading',key);
     // Allow the cancel event to settle before queuing another utterance.
-    timer=setTimeout(()=>{if(id===request){try{synth.resume?.();}catch{}if(!retryCold)refreshChoices();play();}},120);
+    timer=setTimeout(()=>{if(id===request){if(!retryCold)refreshChoices();play();}},120);
    };
    let playbackStartedAt=0,idleSince:number|null=null;
    const complete=()=>{
@@ -160,7 +164,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     if(!current())return;
     // An immediate, zero-duration end with no start/boundary is not
     // successful playback. Do not require a second user click.
-    if(!started&&event?.elapsedTime===0&&performance.now()-queuedAt<200){fallback(true);return;}
+    if(!started&&event?.elapsedTime===0&&performance.now()-queuedAt<350){fallback(true);return;}
     complete();
    };
    utterance.onerror=()=>fallback();
@@ -176,7 +180,9 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    timer=setTimeout(watchStartup,2500);
    // Queue in the trusted click, then resume the queued utterance. Resuming
    // an empty engine first can race its initial voice initialization.
-   try{synth.speak(utterance);if(current())synth.resume?.();}catch{fallback();}
+   try{synth.speak(utterance);}catch{fallback();return;}
+   // A resume exception must not cancel an already queued utterance.
+   if(current()){try{synth.resume?.();}catch{}}
   }
   play();
  };
