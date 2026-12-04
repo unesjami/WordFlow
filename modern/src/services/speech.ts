@@ -6,7 +6,7 @@ export function getSpeechState(){return state;}
 export function subscribeSpeech(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn);};}
 function publish(next:SpeechPhase,key:string|null){phase=next;owner=key;state={phase,owner};listeners.forEach(fn=>fn());}
 let audio:HTMLAudioElement|null=null;let lookup:AbortController|null=null;const urls=new Map<string,string[]>();const successfulAudio=new Map<string,string>();const successfulVoice=new Map<string,string>();
-let request=0;let cancelSettlesAt=0;let canceledEngine:SpeechSynthesis|null=null;let timer:ReturnType<typeof setTimeout>|undefined;let active:SpeechSynthesisUtterance|null=null;
+let request=0;let pendingText='';let cancelSettlesAt=0;let canceledEngine:SpeechSynthesis|null=null;let timer:ReturnType<typeof setTimeout>|undefined;let active:SpeechSynthesisUtterance|null=null;
 const quality=/natural|neural|premium|enhanced|google.*english/i;
 const unwanted=/compact|espeak|robot|microsoft david|microsoft mark|google uk english male/i;
 export function preferredVoices(voices:SpeechSynthesisVoice[]){
@@ -14,7 +14,7 @@ export function preferredVoices(voices:SpeechSynthesisVoice[]){
 }
 function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(quality.test(v.name)?80:0)+(unwanted.test(v.name)?-60:0)+(/^en[-_]us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
 function cancelPlayback():boolean{
- request++;clearTimeout(timer);lookup?.abort();lookup=null;
+ request++;pendingText='';clearTimeout(timer);lookup?.abort();lookup=null;
  if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();}
  const previous=active;active=null;
  if(previous){previous.onstart=null;previous.onboundary=null;previous.onend=null;previous.onerror=null;}
@@ -53,8 +53,10 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
 }
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null){
  const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
- const canceled=cancelPlayback();const id=request;publish('loading',key);
- const synth=typeof window!=='undefined'?window.speechSynthesis:undefined;
+ // A second tap while the same word is starting must not reset its engine.
+ if(phase==='loading'&&owner===key&&pendingText===value)return;
+ const canceled=cancelPlayback();const id=request;pendingText=value;publish('loading',key);
+ const browserEngine=typeof window!=='undefined'?window.speechSynthesis:undefined;
  const fail=()=>{if(id!==request)return;stopSpeech();onError('Audio temporarily unavailable');};
  let browserTried=false,recordedTried=false;
  const requestDeadline=Date.now()+18000;
@@ -88,7 +90,8 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   if(id!==request)return;
   if(browserTried){fail();return;}browserTried=true;
   const fallbackRecorded=()=>{if(!recordedTried)void recorded();else fail();};
-  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){fallbackRecorded();return;}
+  if(!browserEngine||typeof SpeechSynthesisUtterance==='undefined'){fallbackRecorded();return;}
+  const synth:SpeechSynthesis=browserEngine;
   try{if(synth.paused)synth.resume();}catch{}
   let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices());}catch{}
   const remembered=successfulVoice.get(value);
@@ -159,12 +162,11 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    };
    const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
-   const queuedAt=performance.now();
    utterance.onend=event=>{
     if(!current())return;
     // An immediate, zero-duration end with no start/boundary is not
     // successful playback. Do not require a second user click.
-    if(!started&&event?.elapsedTime===0&&performance.now()-queuedAt<350){fallback(true);return;}
+    if(!started&&event?.elapsedTime===0){fallback(true);return;}
     complete();
    };
    utterance.onerror=()=>fallback();
@@ -186,9 +188,9 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   }
   play();
  };
- const begin=()=>{if(id!==request)return;if(synth&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();};
+ const begin=()=>{if(id!==request)return;if(browserEngine&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();};
  // Native cancel() is asynchronous on Chromium. Queuing immediately after
  // cancel can discard the new utterance along with the old one.
- const wait=canceled?120:canceledEngine===synth?Math.max(0,Math.min(120,cancelSettlesAt-Date.now())):0;
+ const wait=canceled?120:canceledEngine===browserEngine?Math.max(0,Math.min(120,cancelSettlesAt-Date.now())):0;
  if(wait)timer=setTimeout(begin,wait);else begin();
 }

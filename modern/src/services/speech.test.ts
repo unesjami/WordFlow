@@ -231,3 +231,29 @@ describe('newly saved vocabulary playback',()=>{
   expect(stopSpeech()).toBeUndefined();
  });
 });
+
+describe('first-click reliability',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('does not cancel a pending first click when the user taps the same button again',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('Natural English','en-US')],speaking:false,pending:false,paused:false,resume:vi.fn(),cancel:vi.fn(),speak:vi.fn((u:Utterance)=>spoken.push(u))};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Apple',vi.fn(),'same');speakEnglish('Apple',vi.fn(),'same');speakEnglish('Apple',vi.fn(),'same');
+  expect(spoken).toHaveLength(1);expect(synth.cancel).not.toHaveBeenCalled();
+  spoken[0].onstart?.();spoken[0].onend?.({elapsedTime:.5});
+  speakEnglish('Apple',vi.fn(),'same');expect(spoken).toHaveLength(2);
+ });
+ it('recovers a silent zero-duration end even after delayed initialization',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('Natural English','en-US')],speaking:false,pending:false,paused:false,resume:vi.fn(),cancel:vi.fn(),speak:(u:Utterance)=>spoken.push(u)};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('First word',vi.fn(),'first');vi.advanceTimersByTime(900);
+  spoken[0].onend?.({elapsedTime:0});vi.advanceTimersByTime(120);
+  expect(spoken).toHaveLength(2);spoken[1].onstart?.();spoken[1].onend?.({elapsedTime:.5});
+  expect(getSpeechState().phase).toBe('idle');
+ });
+});
