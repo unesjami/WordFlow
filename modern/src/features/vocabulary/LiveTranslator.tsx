@@ -1,0 +1,97 @@
+import {useEffect,useRef,useState} from 'react';
+import {ArrowLeftRight,Check,Copy,Plus,X,LoaderCircle,RefreshCw} from 'lucide-react';
+import type {Word} from '../../domain';
+import {isMemorizeItem} from '../../domain';
+import {savedTranslation,translate,type Language} from '../../services/translation';
+import {PronounceButton} from '../learning/PronounceButton';
+type Pair={en:string;fa:string};
+type Saved={word:Word;owned:boolean};
+type Props={words:Word[];canSave:boolean;onSave:(en:string,fa:string,previous:Word|null,memorize:boolean)=>Promise<Saved|null>;onCopy:(text:string,key:string)=>Promise<void>;copied:Record<string,number>;onError:(message:string)=>void};
+const opposite=(language:Language):Language=>language==='en'?'fa':'en';
+export function LiveTranslator({words,canSave,onSave,onCopy,copied,onError}:Props){
+ const [source,setSource]=useState<Language>('en');
+ const [text,setText]=useState('');
+ const [result,setResult]=useState<{source:Language;text:string;value:string}|null>(null);
+ const [status,setStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
+ const [retry,setRetry]=useState(0);
+ const [composing,setComposing]=useState(false);
+ const [saving,setSaving]=useState(false);
+ const draft=useRef<Word|null>(null),lastSaved=useRef(''),session=useRef(0),revision=useRef(0),lock=useRef(false);
+ const wordsRef=useRef(words),saveRef=useRef(onSave);
+ wordsRef.current=words;saveRef.current=onSave;
+ const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
+ const target=opposite(source),clean=text.trim();
+ const valid=result?.source===source&&result.text===clean?result.value:'';
+ const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
+ const key=valid?JSON.stringify([pair.en.trim(),pair.fa.trim()]):'';
+ const existing=valid?words.find(w=>w.en===pair.en.trim()&&w.fa===pair.fa.trim()):undefined;
+ const memorized=!!existing&&isMemorizeItem(existing);
+ useEffect(()=>{
+  const current=++revision.current;
+  if(!clean||composing){setStatus('idle');return;}
+  const controller=new AbortController();
+  const cached=savedTranslation(wordsRef.current,clean,source);
+  if(cached){setResult({source,text:clean,value:cached});setStatus('ready');return;}
+  setStatus('loading');
+  const timer=setTimeout(()=>{
+   void translate(clean,source,opposite(source),controller.signal).then(value=>{
+    if(!controller.signal.aborted&&revision.current===current){setResult({source,text:clean,value});setStatus('ready');}
+   }).catch(()=>{if(!controller.signal.aborted&&revision.current===current)setStatus('error');});
+  },350);
+  return()=>{clearTimeout(timer);controller.abort();};
+ },[clean,source,retry,composing]);
+ function edit(language:Language,value:string){
+  const next=value.slice(0,500);
+  // Whitespace edits do not invalidate an otherwise identical request.
+  if(language===source&&next.trim()===clean){setText(next);return;}
+  revision.current++;
+  if(!next.trim()){session.current++;draft.current=null;lastSaved.current='';}
+  setSource(language);setText(next);setResult(null);setStatus(next.trim()?'loading':'idle');
+ }
+ function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
+ function clear(){
+  revision.current++;session.current++;draft.current=null;lastSaved.current='';setText('');setResult(null);setStatus('idle');focus(source);
+ }
+ function swap(){
+  const next=target;revision.current++;
+  if(valid){setSource(next);setText(valid.slice(0,500));setResult({source:next,text:valid.slice(0,500).trim(),value:text.trim()});setStatus('ready');}
+  else{setSource(next);setText('');setResult(null);setStatus('idle');}
+  focus(next);
+ }
+ async function save(memorize=false){
+  if(!key||!canSave||lock.current||(!memorize&&lastSaved.current===key))return;
+  const current=session.current;lock.current=true;setSaving(true);
+  try{
+   const saved=await saveRef.current(pair.en,pair.fa,draft.current,memorize);
+   if(saved&&session.current===current){draft.current=saved.owned?saved.word:null;lastSaved.current=key;}
+  }catch{onError('Could not save translation. Try again.');}
+  finally{lock.current=false;setSaving(false);}
+ }
+ // A quiet completed translation is kept in history; subsequent edits replace
+ // this draft until the user clears it or selects it for Memorize.
+ useEffect(()=>{
+  if(!key||!canSave||saving||lastSaved.current===key)return;
+  const timer=setTimeout(()=>void save(),1200);
+  return()=>clearTimeout(timer);
+ },[key,canSave,saving]);
+ return <section className="wf-panel wf-translator wf-live-translator" aria-label="Live translation">
+  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>فارسی <small>Persian</small></span></div>
+  <div className="wf-live-panels">
+   {(['en','fa'] as const).map(language=>{
+    const active=source===language,content=pair[language],name=language==='en'?'English':'Persian',copyKey='live:'+language;
+    return <div className="wf-live-pane" key={language} data-source={active}>
+     <textarea ref={language==='en'?englishRef:persianRef} lang={language} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن فارسی را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه فارسی')} value={content} onChange={e=>edit(language,e.target.value)} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/>
+     {!active&&status==='loading'&&<div className="wf-live-status" role="status"><LoaderCircle size={18} className="wf-pronounce-spinner"/> Translating…</div>}
+     {!active&&status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={15}/> Retry translation</button></div>}
+     <div className="wf-live-actions">
+      <div className="wf-live-action-group">{language==='en'&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
+       {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
+       {active&&text&&<button type="button" className="wf-live-icon" aria-label="Clear text" title="Clear text" onClick={clear}><X size={19}/></button>}
+      </div>
+      {active?<span className="wf-live-counter">{text.length}/500</span>:key?<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>:null}
+     </div>
+    </div>;
+   })}
+  </div>
+ </section>;
+}
