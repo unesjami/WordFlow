@@ -163,7 +163,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" data-input-focused={focusedPane!==null} aria-label="Live translation">
-  <div className="wf-live-language-bar"><span data-active={selectedPane==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch language" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={selectedPane==='fa'}>دری</span></div>
+  <div className="wf-live-language-bar"><button type="button" className="wf-language-select" aria-pressed={selectedPane==='en'} onClick={()=>{setSelectedPane('en');focus('en');}}>English</button><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch language" onClick={swap}><ArrowLeftRight size={20}/></button><button type="button" className="wf-language-select" lang="fa-AF" aria-pressed={selectedPane==='fa'} onClick={()=>{setSelectedPane('fa');focus('fa');}}>دری</button></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
     const active=source===language,content=active?text:visible,name=language==='en'?'English':'Dari',copyKey='live:'+language;
@@ -182,7 +182,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
       {selectedPane===language?<span className="wf-live-counter">{content.length}/{TRANSLATION_LIMIT}</span>:<div className="wf-live-result-meta">
        {status==='loading'&&<span className="sr-only" role="status">Translation updating</span>}
        {status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={14}/> Retry</button></div>}
-       {eligible&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
+       {eligible&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-pressed={memorized} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
       </div>}
      </div>
     </div>;
