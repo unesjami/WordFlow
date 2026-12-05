@@ -1427,3 +1427,11 @@ body{min-width:0}
 .wf-library-panel .wf-entry-list[data-history-concealed=true] .wf-entry{visibility:hidden!important}
 /* History has only the Memorize action; reserve no empty delete column. */
 .wf-library-panel .wf-entry-actions{display:flex;min-width:0;gap:0;justify-content:flex-end;align-items:center}
+
+/* Align Undo with the content column, not the entire viewport. */
+@media(min-width:761px){.wf-signed-in .wf-undo-stack{left:var(--wf-rail-width);right:0;transition:left .24s cubic-bezier(.22,.8,.25,1)}}
+@media(prefers-reduced-motion:reduce){.wf-signed-in .wf-undo-stack{transition:none}}
+/* Shared tooltip follows the current WordFlow theme. */
+.wf-custom-tooltip{position:fixed;z-index:10000;pointer-events:none;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:7px;background:light-dark(#174b4d,#dcece9);color:light-dark(#fff,#173c39);font:inherit;font-size:12px;font-weight:500;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002;opacity:0;transition:opacity .14s ease;}
+.wf-custom-tooltip[data-visible=true]{opacity:1}
+@media(prefers-reduced-motion:reduce){.wf-custom-tooltip{transition:none}}
