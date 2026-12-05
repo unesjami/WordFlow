@@ -1410,3 +1410,8 @@ body{min-width:0}
 }
 .wf-live-pane[data-source=true] textarea{caret-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{transition:none}}
+
+/* Mirror the Dari toolbar, keeping its microphone and copy at the right edge. */
+.wf-live-pane[data-language=fa] .wf-live-actions{flex-direction:row-reverse}
+.wf-live-pane[data-language=fa] .wf-live-action-group{flex-direction:row-reverse}
+.wf-live-pane[data-language=fa] .wf-live-result-meta{justify-content:flex-start}
