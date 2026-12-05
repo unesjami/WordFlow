@@ -1305,3 +1305,22 @@ body{min-width:0}
 .wf-library-panel .wf-entry-persian>.wf-history-text{text-align:right}
 .wf-library-panel .wf-entry-english>.wf-history-text{text-align:left}
 .wf-live-pane textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Live dictation: a compact animated listening strip, not an audio meter. */
+.wf-live-pane[data-voice=true]{box-shadow:inset 0 -2px 0 var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.wf-voice-strip{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;border-top:1px solid var(--line);background:var(--surface);color:var(--accent)}
+.wf-voice-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:34px;width:64px;flex:none}
+.wf-voice-wave i{display:block;width:3px;height:22px;border-radius:4px;background:var(--accent);transform:scaleY(.22);opacity:.8;animation:wf-dictation-wave 1s ease-in-out infinite;animation-delay:calc(var(--i,0)*-90ms)}
+.wf-voice-wave i:nth-child(2n){--i:2;height:30px}
+.wf-voice-wave i:nth-child(3n){--i:5;height:18px}
+.wf-voice-wave i:nth-child(5n){--i:7;height:32px}
+.wf-voice-strip[data-phase=speaking] .wf-voice-wave i{animation-duration:.65s;opacity:1}
+.wf-voice-strip[data-phase=starting] .wf-voice-wave i,.wf-voice-strip[data-phase=stopping] .wf-voice-wave i{animation:none;transform:scaleY(.25);opacity:.55}
+.wf-voice-copy{display:grid;gap:2px;flex:1;min-width:0}
+.wf-voice-copy strong{font-size:13px;font-weight:750;color:var(--ink)}
+.wf-voice-copy>span{font-size:11px;color:var(--muted)}
+.wf-voice-stop{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:750;padding:8px 12px;min-height:36px;flex:none}
+.wf-voice-stop:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+@keyframes wf-dictation-wave{0%,100%{transform:scaleY(.24)}50%{transform:scaleY(.95)}}
+@media(max-width:760px){.wf-voice-strip{padding:6px 10px;gap:8px}.wf-voice-wave{width:53px;gap:2px}.wf-voice-stop{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.wf-voice-wave i{animation:none!important;transform:scaleY(.65)}}

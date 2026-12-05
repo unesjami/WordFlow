@@ -305,3 +305,29 @@ describe('audible learning playback',()=>{
   expect(getSpeechState().phase).toBe('playing');instances[0].onended?.();expect(getSpeechState().phase).toBe('idle');
  });
 });
+
+describe('recorded-first pronunciation for visible controls',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('uses a recorded pronunciation before the native engine can silently acknowledge playback',async()=>{
+  const speak=vi.fn();vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[],speak,cancel:vi.fn(),paused:false,speaking:false,pending:false}});
+  vi.stubGlobal('SpeechSynthesisUtterance',class{});
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>[{phonetics:[{audio:'https://api.dictionaryapi.dev/media/pronunciations/en/emphasizes.mp3'}]}]}));
+  const instances:Player[]=[];
+  class Player{muted=true;volume=0;preload='';onplaying:(()=>void)|null=null;onended:(()=>void)|null=null;onerror:(()=>void)|null=null;constructor(public src:string){instances.push(this);}play=vi.fn(async()=>{this.onplaying?.();});pause=vi.fn();removeAttribute=vi.fn();load=vi.fn();}
+  vi.stubGlobal('Audio',Player);
+  speakEnglish('emphasizes',vi.fn(),'learn',true);
+  await vi.waitFor(()=>expect(instances).toHaveLength(1));
+  expect(speak).not.toHaveBeenCalled();expect(instances[0].volume).toBe(1);expect(instances[0].muted).toBe(false);
+  expect(getSpeechState()).toEqual({phase:'playing',owner:'learn'});instances[0].onended?.();
+  expect(getSpeechState().phase).toBe('idle');
+ });
+ it('falls back to local native speech if an exact recording is unavailable',async()=>{
+  const local={...voice('English local','en-US'),localService:true};const remote={...voice('Natural English','en-US'),localService:false};
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;constructor(public text:string){}}
+  const speak=vi.fn();vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[remote,local],speak,cancel:vi.fn(),paused:false,speaking:false,pending:false}});
+  vi.stubGlobal('SpeechSynthesisUtterance',Utterance);vi.stubGlobal('Audio',class{});
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:false}));
+  speakEnglish('unrecordedword',vi.fn(),'learn',true);
+  await vi.waitFor(()=>expect(speak).toHaveBeenCalledTimes(1));expect(speak.mock.calls[0][0].voice).toBe(local);
+ });
+});

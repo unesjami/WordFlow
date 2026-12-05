@@ -52,7 +52,7 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
  if(result.length){if(urls.size>=200)urls.delete(urls.keys().next().value!);urls.set(word,result);}
  return [...result];
 }
-export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null){
+export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null,preferRecorded=false){
  const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
  // A second tap while the same word is starting must not reset its engine.
  if(phase==='loading'&&owner===key&&pendingText===value)return;
@@ -97,7 +97,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices());}catch{}
   const remembered=successfulVoice.get(value);
   // Voice quality takes precedence over local availability or a previous fallback.
-  voices.sort((a,b)=>score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  voices.sort((a,b)=>(preferRecorded?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
@@ -192,7 +192,10 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   }
   play();
  };
- const begin=()=>{if(id!==request)return;if(browserEngine&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();};
+ const begin=()=>{if(id!==request)return;
+  if(preferRecorded&&/^[a-z]+(?:['’-][a-z]+)*$/i.test(value)&&typeof Audio!=='undefined'){void recorded();return;}
+  if(browserEngine&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();
+ };
  // Native cancel() is asynchronous on Chromium. Queuing immediately after
  // cancel can discard the new utterance along with the old one.
  const wait=canceled?120:canceledEngine===browserEngine?Math.max(0,Math.min(120,cancelSettlesAt-Date.now())):0;
