@@ -179,8 +179,8 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
       <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language&&voice.phase!=='stopping'?<span ref={voice.meterRef} className="wf-voice-meter" data-phase={voice.phase} aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</span>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
       </div>
-      {active?<span className="wf-live-counter">{text.length}/{TRANSLATION_LIMIT}</span>:<div className="wf-live-result-meta">
-       {pending&&<span className="sr-only" role="status">Translation updating</span>}
+      {selectedPane===language?<span className="wf-live-counter">{content.length}/{TRANSLATION_LIMIT}</span>:<div className="wf-live-result-meta">
+       {status==='loading'&&<span className="sr-only" role="status">Translation updating</span>}
        {status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={14}/> Retry</button></div>}
        {eligible&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
       </div>}
