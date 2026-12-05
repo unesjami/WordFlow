@@ -1441,3 +1441,25 @@ body{min-width:0}
 .wf-live-pane[data-selected=false] .wf-live-add:not(:disabled):hover{background:var(--surface)}
 .wf-live-add{transition:background-color .15s ease,color .15s ease}
 @media(prefers-reduced-motion:reduce){.wf-live-add{transition:none}}
+
+/* Focused account dialogs */
+.wf-account-dialog{position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 70px #0003;}
+.wf-account-dialog::backdrop{background:#09151580;backdrop-filter:blur(3px)}
+.wf-account-dialog[open]{animation:wf-account-dialog-in .22s cubic-bezier(.2,.75,.3,1) both}
+@keyframes wf-account-dialog-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.wf-account-dialog-body{display:grid;gap:16px;padding:24px;min-width:0}
+.wf-account-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wf-account-dialog-head h2{font-size:19px;font-weight:750;line-height:1.35;margin:0;color:var(--ink)}
+.wf-account-dialog-head .wf-icon{flex:none;border:0;background:transparent}
+.wf-account-dialog-head .wf-icon:hover:not(:disabled){background:var(--soft);color:var(--ink)}
+.wf-settings-security .wf-account-dialog form{max-width:none;padding:0;margin:0;gap:14px}
+.wf-account-dialog input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);color:var(--ink);background:var(--surface);border-radius:10px;outline:none}
+.wf-account-dialog input:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 15%,transparent)}
+.wf-account-dialog .wf-primary{width:100%;min-height:44px}
+.wf-account-dialog p{overflow-wrap:anywhere}
+.wf-account-dialog button:disabled{cursor:default;opacity:.65}
+@media(max-width:480px){.wf-account-dialog-body{padding:20px}}
+@media(prefers-reduced-motion:reduce){.wf-account-dialog[open]{animation:none}}
+/* Preserve row appearance while a Memorize state is being saved. */
+.wf-entry-memorize[data-saving=true]{opacity:1!important;cursor:default}
+.wf-entry-memorize .wf-memorize-glyph{display:grid;place-items:center;width:18px;height:18px}
