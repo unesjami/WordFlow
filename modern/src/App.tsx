@@ -7,7 +7,32 @@ import { Eye, EyeOff, RefreshCw, ArrowLeft } from 'lucide-react';
 import { OtpInput } from './features/auth/OtpInput';
 import { Vocabulary } from './features/vocabulary/Vocabulary';
 
+
+// Use one delegated tooltip for current and dynamically mounted controls.
+function useWordFlowTooltips(){
+ useEffect(()=>{
+  const tip=document.createElement('div');
+  tip.className='wf-custom-tooltip';tip.setAttribute('aria-hidden','true');document.body.appendChild(tip);
+  let active:HTMLElement|null=null;
+  const selector='[title],[data-wf-tooltip]';
+  const convert=(root:ParentNode)=>{for(const node of root.querySelectorAll<HTMLElement>('button[title],a[title],[role="button"][title]')){const label=node.getAttribute('title');if(label){node.dataset.wfTooltip=label;node.removeAttribute('title');}}};
+  convert(document);
+  const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='attributes'&&record.target instanceof HTMLElement){const node=record.target;if(node.matches('button[title],a[title],[role="button"][title]')){const label=node.getAttribute('title');if(label){node.dataset.wfTooltip=label;node.removeAttribute('title');}}}else for(const node of record.addedNodes){if(node instanceof HTMLElement){if(node.matches('button[title],a[title],[role="button"][title]')){const label=node.getAttribute('title');if(label){node.dataset.wfTooltip=label;node.removeAttribute('title');}}convert(node);}}}if(active&&!active.isConnected)hide();});
+  function hide(){active=null;tip.dataset.visible='false';}
+  function show(node:HTMLElement){const label=node.dataset.wfTooltip||node.getAttribute('title');if(!label)return;active=node;tip.textContent=label;const rect=node.getBoundingClientRect();const width=tip.offsetWidth,height=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';tip.style.top=(rect.bottom+8+height<=window.innerHeight?rect.bottom+8:Math.max(8,rect.top-height-8))+'px';tip.dataset.visible='true';}
+  function target(event:Event){return event.target instanceof Element?event.target.closest<HTMLElement>(selector):null;}
+  function over(event:PointerEvent){if(event.pointerType!=='mouse')return;const node=target(event);if(node?.dataset.wfTooltip&&node!==active)show(node);}
+  function out(event:PointerEvent){if(active&&!(event.relatedTarget instanceof Node&&active.contains(event.relatedTarget)))hide();}
+  function focus(event:FocusEvent){const node=target(event);if(node?.dataset.wfTooltip&&node.matches(':focus-visible'))show(node);}
+  function key(event:KeyboardEvent){if(event.key==='Escape')hide();}
+  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['title']});
+  document.addEventListener('pointerover',over);document.addEventListener('pointerout',out);document.addEventListener('focusin',focus);document.addEventListener('focusout',hide);document.addEventListener('keydown',key);document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);
+  return()=>{observer.disconnect();tip.remove();document.removeEventListener('pointerover',over);document.removeEventListener('pointerout',out);document.removeEventListener('focusin',focus);document.removeEventListener('focusout',hide);document.removeEventListener('keydown',key);document.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide);};
+ },[]);
+}
+
 export function App() {
+  useWordFlowTooltips();
   const [theme,setTheme]=useState<'system'|'light'|'dark'>(()=>{try{const t=localStorage.getItem('wf-appearance');return t==='light'||t==='dark'?t:'system';}catch{return 'system';}});
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('wf-appearance',theme);}catch{}},[theme]);
   const [session,setSession]=useState<Session|null>(null);
