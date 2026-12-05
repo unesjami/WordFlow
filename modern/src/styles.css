@@ -1360,3 +1360,32 @@ body{min-width:0}
 .wf-voice-meter i:nth-child(2),.wf-voice-meter i:nth-child(4){opacity:.82}
 @media(max-width:760px){.wf-live-icon.wf-voice-input{width:44px;height:44px;min-width:44px;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.wf-voice-meter i,.wf-live-icon.wf-voice-input{transition:none}}
+
+/* Desktop navigation: restrained tonal depth, derived from the selected theme.
+   Preserve the attached active tab, sliding indicator, and compact rail geometry. */
+@media(min-width:761px){
+ .wf-sidebar{
+  --rail-top:light-dark(color-mix(in srgb,var(--wf-primary-color) 90%,var(--wf-rail-dark)),color-mix(in srgb,var(--wf-rail-dark) 92%,var(--wf-primary-color)));
+  --rail-middle:light-dark(color-mix(in srgb,var(--wf-primary-color) 72%,var(--wf-rail-dark)),var(--wf-rail-dark));
+  --rail-bottom:light-dark(color-mix(in srgb,var(--wf-primary-color) 52%,var(--wf-rail-dark)),color-mix(in srgb,var(--wf-rail-dark) 84%,#111827));
+  --rail-bg:var(--rail-middle);
+  background:
+   radial-gradient(ellipse 110% 37% at 8% 12%,#ffffff0a,transparent 100%),
+   radial-gradient(ellipse 105% 31% at 100% 68%,#ffffff07,transparent 100%),
+   linear-gradient(165deg,var(--rail-top) 0%,var(--rail-middle) 46%,var(--rail-bottom) 100%);
+  box-shadow:inset -1px 0 #ffffff0b,inset 0 1px #ffffff0a;
+ }
+ .wf-sidebar .wf-sidebar-top{border-color:#ffffff15}
+ .wf-sidebar>.wf-nav-button:not([aria-current=page]){color:#ffffffed}
+ .wf-sidebar>.wf-nav-button:not([aria-current=page]):hover{color:#fff}
+ .wf-sidebar>.wf-nav-button:not([aria-current=page]):hover::after{background:#ffffff14;border-color:transparent}
+ .wf-sidebar>.wf-nav-button:not([aria-current=page]):focus-visible::after{border-color:#ffffffb3}
+ .wf-sidebar>.wf-nav-settings:not([aria-current=page])::after{background:#ffffff09}
+ .wf-sidebar>.wf-nav-settings:not([aria-current=page]):hover::after{background:#ffffff18}
+ .wf-sidebar .wf-sidebar-toggle,.wf-workspace[data-sidebar-collapsed=true] .wf-sidebar .wf-sidebar-toggle{background:color-mix(in srgb,var(--rail-top) 92%,white);border-radius:8px}
+ .wf-sidebar .wf-sidebar-toggle:hover{background:color-mix(in srgb,var(--rail-top) 84%,white)}
+}
+@media(min-width:761px) and (forced-colors:active){
+ .wf-sidebar{background:Canvas;color:CanvasText;box-shadow:none}
+ .wf-sidebar>.wf-nav-button:not([aria-current=page]){color:CanvasText}
+}
