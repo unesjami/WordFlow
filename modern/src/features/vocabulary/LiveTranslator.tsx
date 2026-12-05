@@ -33,6 +33,33 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const voice=useVoiceInput((language,transcript)=>{edit(language,transcript);});
  const latest=useRef({source,clean,result,composing});latest.current={source,clean,result,composing};
  const dictating=voice.listening!==null;
+ const focusState=useRef({source,dictating,composing});focusState.current={source,dictating,composing};
+ // Restore the active language input when entering Translate or returning
+ // from another browser tab/window. Do not steal focus during dictation,
+ // IME composition, or ordinary interactions within the page.
+ useEffect(()=>{
+  const desktop=()=>window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  let frame=0;
+  function restore(){
+   cancelAnimationFrame(frame);
+   if(!desktop()||document.visibilityState!=='visible'||!document.hasFocus())return;
+   frame=requestAnimationFrame(()=>{
+    const state=focusState.current;
+    if(document.visibilityState!=='visible'||!document.hasFocus()||state.dictating||state.composing)return;
+    const active=document.activeElement;
+    if(active===englishRef.current||active===persianRef.current)return;
+    const input=state.source==='en'?englishRef.current:persianRef.current;
+    if(input?.isConnected)input.focus({preventScroll:true});
+   });
+  }
+  function cancel(){cancelAnimationFrame(frame);}
+  restore();
+  window.addEventListener('focus',restore);
+  window.addEventListener('pageshow',restore);
+  document.addEventListener('visibilitychange',restore);
+  document.addEventListener('pointerdown',cancel,true);
+  return()=>{cancel();window.removeEventListener('focus',restore);window.removeEventListener('pageshow',restore);document.removeEventListener('visibilitychange',restore);document.removeEventListener('pointerdown',cancel,true);};
+ },[]);
  const wasDictating=useRef(false);
  // During dictation allow an in-flight translation to finish; otherwise
  // continuous interim recognition can starve the output indefinitely.
@@ -130,7 +157,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   const timer=setTimeout(()=>void save(),1200);
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
- return <section className="wf-panel wf-translator wf-live-translator" aria-label="Live translation">
+ return <section className="wf-panel wf-translator wf-live-translator" data-input-focused={focusedPane!==null} aria-label="Live translation">
   <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={source==='fa'}>دری</span></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{

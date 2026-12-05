@@ -1393,3 +1393,20 @@ body{min-width:0}
 /* The history wave uses the same dust renderer as individual deletion. Keep
    each row in flow until the batch commits so the wave travels down the list. */
 .wf-library-scroll[data-clearing=true] .wf-entry[data-history-dissolved=true]{visibility:hidden;pointer-events:none;content-visibility:visible}
+
+/* Clear visual hierarchy: the translator is the primary surface, history is secondary. */
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{
+ border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))!important;
+ box-shadow:none;
+ transition:border-color .16s ease,box-shadow .16s ease;
+}
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator[data-input-focused=true]{
+ border-color:color-mix(in srgb,var(--accent) 68%,var(--line))!important;
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 7%,transparent);
+}
+.wf-page.wf-vocabulary-page>.wf-panel.wf-library-panel{
+ border-color:transparent!important;
+ box-shadow:none;
+}
+.wf-live-pane[data-source=true] textarea{caret-color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{transition:none}}
