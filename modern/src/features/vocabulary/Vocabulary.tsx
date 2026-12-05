@@ -49,7 +49,6 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  },[view,userId,reduceMotion]);
 
  const [undos,setUndos]=useState<{id:string;word:Word;index:number;retained:Word|null;expires:number}[]>([]);
- const [confirmClear,setConfirmClear]=useState(false);
  const [historyReset,setHistoryReset]=useState(0);
  const [undoNow,setUndoNow]=useState(()=>Date.now());
  const undoStackRef=useRef<HTMLDivElement>(null);
@@ -246,7 +245,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
 
  async function clearTranslationHistory(){
   const local=snapshot.current;if(!local||locked.current||blocked)return;
-  setConfirmClear(false);stopSpeech();
+  stopSpeech();
   if(await persist(clearHistory(local.words),'History cleared.')){setUndos([]);setHistoryReset(n=>n+1);}
  }
  async function exportLocal(){
@@ -328,7 +327,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  </div>:<>
  <LiveTranslator key={userId} historyReset={historyReset} words={words??[]} canSave={words!==null&&!blocked&&!busy} onSave={saveLiveTranslation} onCopy={copy} copied={copied} onError={setError}/>
- <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading wf-history-heading"><h3 id="wf-library-title">History</h3><button type="button" className="wf-history-clear" disabled={!entries.length||busy||blocked} onClick={()=>setConfirmClear(true)}><Trash2 size={15}/> Clear history</button></div>{confirmClear&&<div className="wf-history-confirm" role="group" aria-label="Confirm clear history"><span>Clear translations? Memorize items stay saved.</span><button type="button" className="wf-action" onClick={()=>setConfirmClear(false)}>Cancel</button><button type="button" className="wf-history-clear" disabled={busy||blocked} onClick={()=>void clearTranslationHistory()}>Clear</button></div>}
+ <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading wf-history-heading"><h3 id="wf-library-title">History</h3><button type="button" className="wf-history-clear" disabled={!entries.length||busy||blocked} title="Clear translation history; Memorize items stay saved" onClick={()=>void clearTranslationHistory()}><Trash2 size={15}/> Clear history</button></div>
  {collectionList}
  </section></>}
  </motion.div></section>{undos.length>0&&<div key="undo-stack" ref={undoStackRef} className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">

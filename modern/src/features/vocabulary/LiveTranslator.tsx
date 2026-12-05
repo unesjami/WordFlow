@@ -86,7 +86,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   function measure(){
    if(!mounted||!en||!fa||!panels)return;
    for(const box of [en,fa])box.style.height='0px';
-   const heights=[en,fa].map(box=>Math.max(box.scrollHeight,parseFloat(getComputedStyle(box).minHeight)||0));
+   const heights=[en,fa].map(box=>Math.max(box.scrollHeight,box.parentElement?.querySelector<HTMLElement>('.wf-live-text-mirror')?.scrollHeight??0,parseFloat(getComputedStyle(box).minHeight)||0));
    const stacked=getComputedStyle(panels).gridTemplateColumns.split(' ').length===1;
    [en,fa].forEach((box,i)=>{box.style.height=Math.ceil(stacked?heights[i]:Math.max(...heights))+'px';box.scrollTop=0;});
   }
@@ -135,16 +135,18 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" aria-label="Live translation">
-  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>فارسی <small>Persian</small></span></div>
+  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>دری <small>Dari</small></span></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
-    const active=source===language,content=active?text:visible,name=language==='en'?'English':'Persian',copyKey='live:'+language;
+    const active=source===language,content=active?text:visible,name=language==='en'?'English':'Dari',copyKey='live:'+language;
     // The ellipsis is presentation only: copy, speech and history use content.
     // Remove it when the output is focused so editing never includes the dots.
     const pending=!active&&status==='loading';
-    const displayed=pending&&focusedPane!==language?content+'...':content;
+    const animateDots=pending&&focusedPane!==language;
     return <div className="wf-live-pane" key={language} data-source={active} data-voice={voice.listening===language}>
-     <textarea ref={language==='en'?englishRef:persianRef} lang={language} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن فارسی را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه فارسی')} value={displayed} onFocus={()=>setFocusedPane(language)} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/>
+     <div className="wf-live-text-wrap" data-pending={animateDots}>
+     {animateDots&&<div className="wf-live-text-mirror" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-hidden="true">{content}<span className="wf-translation-dots"><i>.</i><i>.</i><i>.</i></span></div>}
+     <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>setFocusedPane(language)} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/></div>
      <div className="wf-live-actions">
       <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language?<Square size={16}/>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
@@ -159,6 +161,6 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     </div>;
    })}
   </div>
-  {voice.listening?<div className="wf-voice-strip" data-phase={voice.phase}><span className="wf-voice-wave" aria-hidden="true">{Array.from({length:11},(_,i)=><i key={i}/>)}</span><div className="wf-voice-copy"><strong role="status">{voice.phase==='starting'?'Starting microphone…':voice.phase==='stopping'?'Finishing…':voice.phase==='speaking'?'Transcribing…':'Listening…'}</strong><span>{voice.listening==='en'?'English':'Persian'} · Speak naturally</span></div><button type="button" className="wf-voice-stop" disabled={voice.phase==='stopping'} onClick={()=>voice.toggle(voice.listening!)} aria-label="Stop voice input"><Square size={13} fill="currentColor"/> Stop</button></div>:voice.error?<div className="wf-voice-status" role="status">{voice.error}</div>:null}
+  {voice.listening?<div className="wf-voice-strip" data-phase={voice.phase}><span className="wf-voice-wave" aria-hidden="true">{Array.from({length:11},(_,i)=><i key={i}/>)}</span><div className="wf-voice-copy"><strong role="status">{voice.phase==='starting'?'Starting microphone…':voice.phase==='stopping'?'Finishing…':voice.phase==='speaking'?'Transcribing…':'Listening…'}</strong><span>{voice.listening==='en'?'English':'Dari'} · Speak naturally</span></div><button type="button" className="wf-voice-stop" disabled={voice.phase==='stopping'} onClick={()=>voice.toggle(voice.listening!)} aria-label="Stop voice input"><Square size={13} fill="currentColor"/> Stop</button></div>:voice.error?<div className="wf-voice-status" role="status">{voice.error}</div>:null}
  </section>;
 }

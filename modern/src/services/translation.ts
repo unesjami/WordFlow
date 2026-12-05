@@ -42,13 +42,35 @@ export function localizeNames(source:string,translated:string):string{
   return candidate?phoneticName(candidate):token;
  });
 }
+// Free providers return general Persian; localize clear regional equivalents.
+const dariTerms:ReadonlyArray<readonly [string,string]>=[
+ ['سلام چطوری','سلام، چطور هستید'],['سلام، چطوری','سلام، چطور هستید'],
+ ['حالت چطوره','حال شما چطور است'],['حالت چطور است','حال شما چطور است'],
+ ['چطور هستی','چطور هستید'],['چطوری','چطور هستید'],['اسم تو چیه','نام شما چیست'],['اسمت چیه','نام شما چیست'],
+ ['اهل کجایی','اهل کجا هستید'],['از کجا هستی','از کجا هستید'],['خوبم','خوب هستم'],
+ ['دانشگاه','پوهنتون'],['دانشجویان','محصلان'],['دانشجو','محصل'],['دانش آموزان','شاگردان'],['دانش‌آموزان','شاگردان'],['دانش آموز','شاگرد'],['دانش‌آموز','شاگرد'],['مدرسه','مکتب'],
+ ['خودرو','موتر'],['بیمارستان','شفاخانه'],['داروخانه','دواخانه'],['فرودگاه','میدان هوایی'],['تلفن همراه','موبایل'],['سیب زمینی','کچالو'],['سیب‌زمینی','کچالو'],['گوجه فرنگی','بادنجان رومی'],['گوجه‌فرنگی','بادنجان رومی'],['رایانه','کمپیوتر']
+];
+export function localizeDari(source:string,translated:string):string{
+ const greeting=source.trim().toLowerCase().replace(/[,.!?،؟]+/g,' ').replace(/\s+/g,' ').trim();
+ if(/^(?:hi|hello|hey) how are you$/.test(greeting))return 'سلام، چطور هستید؟';
+ if(greeting==='how are you')return 'چطور هستید؟';
+ if(/^(?:what is|what's) your name$/.test(greeting))return 'نام شما چیست؟';
+ if(greeting==='where are you from')return 'شما اهل کجا هستید؟';
+ let result=localizeNames(source,translated);
+ for(const [from,to] of dariTerms){
+  const pattern=new RegExp('(?<![\\p{L}\\p{M}\\u200c])'+from+'(?![\\p{L}\\p{M}\\u200c])','gu');
+  result=result.replace(pattern,to);
+ }
+ return result;
+}
 // Exact text only: case and punctuation may change the meaning. Reuse
 // successful translations already in this account, never another account.
 export function savedTranslation(words:readonly Word[],text:string,source:Language):string|undefined{
  const query=cleanText(text);
  for(let i=words.length-1;i>=0;i--){
   const word=words[i],original=source==='en'?word.en:word.fa,result=source==='en'?word.fa:word.en;
-  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result))return source==='en'?localizeNames(query,result):result;
+  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
  }
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
@@ -71,7 +93,7 @@ export async function translate(text:string,source:Language,target:Language,sign
    if(!pending){
     pending=translateLine(line,source,target,controller.signal).then(value=>{
      const single=value.replace(/\s*\n\s*/g,' ').trim();
-     return target==='fa'?localizeNames(line,single):single;
+     return target==='fa'?localizeDari(line,single):single;
     });
     unique.set(line,pending);
    }

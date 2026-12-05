@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -50,7 +50,7 @@ describe('multiline and Persian names',()=>{
  it('preserves three lines and blank lines in both directions',async()=>{
   const dictionary:Record<string,string>={'Hello':'سلام','How are you?':'چطور هستی؟','Goodbye':'خداحافظ','سلام':'Hello','خداحافظ':'Goodbye'};
   const fetch=vi.fn(async(url:string)=>response([[[dictionary[new URL(url).searchParams.get('q')??'']]]]));vi.stubGlobal('fetch',fetch);
-  expect(await translate('Hello\nHow are you?\n\nGoodbye','en','fa')).toBe('سلام\nچطور هستی؟\n\nخداحافظ');
+  expect(await translate('Hello\nHow are you?\n\nGoodbye','en','fa')).toBe('سلام\nچطور هستید؟\n\nخداحافظ');
   expect(await translate('سلام\r\nخداحافظ','fa','en')).toBe('Hello\nGoodbye');
  });
  it('does not reuse an old flattened translation for multiline input',()=>{
@@ -67,5 +67,19 @@ describe('multiline and Persian names',()=>{
  it('localizes a name even if the saved provider result retained Latin text',()=>{
   const words=[{en:'My name is Unes Jami',fa:'نام من Unes Jami است',timestamp:1,kept:false}];
   expect(savedTranslation(words,words[0].en,'en')).toBe('نام من یونس جامی است');
+ });
+});
+
+describe('Afghan Dari localization',()=>{
+ it('uses polite greetings and regional vocabulary',()=>{
+  expect(localizeDari('Hello, how are you?','سلام چطوری؟')).toBe('سلام، چطور هستید؟');
+  expect(localizeDari('What is your name?','اسمت چیه؟')).toBe('نام شما چیست؟');
+  expect(localizeDari('The university and hospital','دانشگاه و بیمارستان')).toBe('پوهنتون و شفاخانه');
+  expect(localizeDari('I study HTML','من HTML مطالعه می‌کنم')).toBe('من HTML مطالعه می‌کنم');
+ });
+ it('localizes cached multiline translations without modifying stored records',()=>{
+  const words=[{en:'Hello, how are you?\nHospital',fa:'سلام چطوری؟\nبیمارستان',kept:false,timestamp:1}];
+  expect(savedTranslation(words,words[0].en,'en')).toBe('سلام، چطور هستید؟\nشفاخانه');
+  expect(words[0].fa).toBe('سلام چطوری؟\nبیمارستان');
  });
 });
