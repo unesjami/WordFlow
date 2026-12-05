@@ -135,7 +135,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" aria-label="Live translation">
-  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>دری <small>Dari</small></span></div>
+  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={source==='fa'}>دری</span></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
     const active=source===language,content=active?text:visible,name=language==='en'?'English':'Dari',copyKey='live:'+language;
