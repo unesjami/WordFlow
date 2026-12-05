@@ -81,10 +81,10 @@ export function restoreClearedHistory(words:Word[],entries:readonly ClearedHisto
 export function historySweep(count:number){
  const n=Math.max(0,Math.floor(count));
  if(!n)return [];
- if(n===1)return [{delay:0,duration:760}];
- const span=Math.min(1360,(n-1)*360);
+ if(n===1)return [{delay:0,duration:520}];
+ const span=Math.min(630,(n-1)*105);
  return Array.from({length:n},(_,i)=>{
   const p=i/(n-1);
-  return {delay:Math.round(span*(1.3*p-.3*p*p)),duration:Math.round(760-120*p)};
+  return {delay:Math.round(span*(1.3*p-.3*p*p)),duration:Math.round(520-110*p)};
  });
 }

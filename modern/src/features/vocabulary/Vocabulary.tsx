@@ -1,6 +1,6 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
-import {captureDust,captureUndoDust,playDust} from './dust';
+import {captureDust,captureUndoDust,playDust,createHistoryDustRenderer} from './dust';
 import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,Trash2,Settings,Check,Plus,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
 import type {CSSProperties} from 'react';
 import type {Word} from '../../domain';
@@ -262,16 +262,16 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    if(!rows.length){resolve();return;}
    const timing=historySweep(rows.length);
    const timers:ReturnType<typeof setTimeout>[]=[];
-   const effects:(()=>void)[]=[];
+   const renderer=createHistoryDustRenderer(scroll);
    const fallback:Animation[]=[];
-   const budget=Math.min(10000,Math.floor(30000/rows.length));
+   const budget=Math.min(9000,Math.floor(32000/rows.length));
    let finished=false,cancelled=false,remaining=rows.length;
    const finish=()=>{if(finished)return;finished=true;resolve();};
    const completeRow=()=>{if(--remaining===0)finish();};
    const stopIfHidden=()=>{if(document.hidden)cancelMotion();};
    cancelMotion=()=>{
     if(cancelled)return;cancelled=true;
-    timers.forEach(clearTimeout);effects.forEach(stop=>stop());fallback.forEach(a=>a.cancel());
+    timers.forEach(clearTimeout);renderer?.dispose();fallback.forEach(a=>a.cancel());
     rows.forEach(row=>{delete row.dataset.historyDissolved;row.removeAttribute('aria-hidden');});
     document.removeEventListener('visibilitychange',stopIfHidden);
     scroll.removeEventListener('scroll',cancelMotion);window.removeEventListener('resize',cancelMotion);
@@ -285,10 +285,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     if(cancelled)return;
     if(!row.isConnected||!scroll?.isConnected){completeRow();return;}
     try{
-     const dust=captureDust(row,scroll,budget);
-     if(dust?.particles.length){
+     const dust=renderer?captureDust(row,scroll,budget,true):null;
+     if(dust?.particles.length&&renderer){
       row.dataset.historyDissolved='true';row.setAttribute('aria-hidden','true');
-      effects.push(playDust(dust,scroll,60,completeRow,duration));
+      renderer.add(dust,duration,completeRow);
       return;
      }
     }catch{/* Fall back to a soft fade if a row cannot be captured. */}

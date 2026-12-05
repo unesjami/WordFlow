@@ -4,14 +4,14 @@ export type DustSnapshot={left:number;top:number;width:number;height:number;part
 // Fractional spacing avoids rounding up to coarse blocks on large rows.
 // Cap each effect's density to keep consecutive deletions responsive.
 export function particleSpacing(width:number,height:number,budget:number){return Math.max(1,Math.sqrt(width*height/budget));}
-export function captureDust(row:HTMLElement,scroll:HTMLElement,budget=10000):DustSnapshot|null{
+export function captureDust(row:HTMLElement,scroll:HTMLElement,budget=10000,fine=false):DustSnapshot|null{
  const box=row.getBoundingClientRect(),width=Math.ceil(box.width),height=Math.ceil(box.height);
  if(!width||!height||width*height>400000)return null;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
  // Reconstruct the actual row surface, not the enclosing collection card.
  let surface:HTMLElement|null=row;
- while(surface){
+ while(surface&&!fine){
   const color=getComputedStyle(surface).backgroundColor;
   if(color!=='transparent'&&!/^rgba\([^)]*,\s*0\)$/.test(color)){ctx.fillStyle=color;ctx.fillRect(0,0,width,height);break;}
   surface=surface.parentElement;
@@ -27,7 +27,9 @@ export function captureDust(row:HTMLElement,scroll:HTMLElement,budget=10000):Dus
   ctx.fillStyle=style.color;ctx.textBaseline='middle';ctx.direction=style.direction==='rtl'?'rtl':'ltr';ctx.textAlign=ctx.direction==='rtl'?'right':'left';
   let node:Node|null;
   while((node=walker.nextNode())){
-   const value=(node.textContent??'').slice(0,180);const range=document.createRange();let line='',bounds:DOMRect|null=null;
+   const value=(node.textContent??'').slice(0,fine?500:180);const range=document.createRange();let line='',bounds:DOMRect|null=null;
+   // Most vocabulary entries fit on one line. Avoid per-character layout reads in that case.
+   if(fine&&value.length){range.setStart(node,0);range.setEnd(node,value.length);const rects=range.getClientRects();if(rects.length===1){const r=rects[0];ctx.fillText(value,(ctx.direction==='rtl'?r.right:r.left)-box.left,r.top-box.top+r.height/2);continue;}}
    const flush=()=>{if(bounds&&line.trim())ctx.fillText(line,(ctx.direction==='rtl'?bounds.right:bounds.left)-box.left,bounds.top-box.top+bounds.height/2);line='';bounds=null;};
    let offset=0;
    for(const ch of value){range.setStart(node,offset);offset+=ch.length;range.setEnd(node,offset);const r=range.getBoundingClientRect();if(!r.width||!r.height){if(ch==='\n')flush();continue;}if(bounds&&Math.abs(bounds.top-r.top)>3)flush();line+=ch;if(!bounds)bounds=r;else{const l=Math.min(bounds.left,r.left),right=Math.max(bounds.right,r.right);bounds=new DOMRect(l,bounds.top,right-l,bounds.height);}}
@@ -67,6 +69,22 @@ export function captureDust(row:HTMLElement,scroll:HTMLElement,budget=10000):Dus
  const visibleWidth=xEnd-xStart,visibleHeight=yEnd-yStart;
  if(visibleWidth<=0||visibleHeight<=0)return null;
  const pixels=ctx.getImageData(0,0,width,height).data,particles:Particle[]=[];
+ if(fine){
+  // Sample actual ink, not the blank row background. Keep the visible dots
+  // under a CSS pixel even when a dense list needs adaptive subsampling.
+  let count=0;
+  for(let y=yStart;y<yEnd;y++)for(let x=xStart;x<xEnd;x++)if(pixels[(y*width+x)*4+3]>=40)count++;
+  const stride=Math.max(1,Math.ceil(count/Math.max(1,budget)));
+  let seen=0;
+  for(let y=yStart;y<yEnd;y++)for(let x=xStart;x<xEnd;x++){
+   const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
+   if(seen++%stride!==0)continue;
+   const alpha=Math.round(pixels[k+3]/32)*32/255;
+   particles.push({x:x-xStart,y:y-yStart,vx:-38-Math.random()*130,vy:(Math.random()-.5)*88,delay:(x-xStart)/visibleWidth*.08+Math.random()*.045,life:.30+Math.random()*.30,size:.65+Math.random()*.35,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+Math.min(1,alpha)+')'});
+  }
+  particles.sort((a,b)=>a.color<b.color?-1:a.color>b.color?1:0);
+  return {left:box.left+xStart,top:box.top+yStart,width:visibleWidth,height:visibleHeight,particles,surface:false};
+ }
  const step=particleSpacing(visibleWidth,visibleHeight,budget);
  const addParticle=(x:number,y:number,size:number)=>{
   const k=(Math.floor(y)*width+Math.floor(x))*4;if(pixels[k+3]<40)return;
@@ -138,4 +156,52 @@ export function playDust(snapshot:DustSnapshot,scroll:HTMLElement|null,zIndex=60
  const draw=(now:number)=>{if(stopped||(scroll&&!scroll.isConnected)){stop();return;}const elapsed=(now-start)/1000*(durationMs?800/Math.max(1,durationMs):1);ctx.clearRect(0,0,w,h);let alive=false;let previousColor='';
  for(const p of snapshot.particles){const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;alive=true;ctx.globalAlpha=1-f*f;if(previousColor!==p.color){ctx.fillStyle=p.color;previousColor=p.color;}const size=snapshot.surface?p.size*Math.max(.22,1-f*.78):p.size;ctx.fillRect(pad+p.x+p.vx*t*t,pad+p.y+p.vy*t-20*t*t,size,size);}
  if(alive)frame=requestAnimationFrame(draw);else stop();};draw(start);return stop;
+}
+
+// A single clipped canvas and animation loop for all overlapping history rows.
+// Canvas allocation and listeners do not grow with the number of rows.
+export function createHistoryDustRenderer(scroll:HTMLElement){
+ const clip=scroll.getBoundingClientRect(),left=Math.max(0,clip.left),top=Math.max(0,clip.top);
+ const w=Math.min(window.innerWidth,clip.right)-left,h=Math.min(window.innerHeight,clip.bottom)-top;
+ if(w<=0||h<=0)return null;
+ const canvas=document.createElement('canvas'),scale=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2500000/(w*h)));
+ canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
+ Object.assign(canvas.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px',pointerEvents:'none',zIndex:'60'});
+ canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(!ctx)return null;
+ ctx.scale(scale,scale);document.body.append(canvas);
+ type Batch={snapshot:DustSnapshot;start:number;duration:number;done:()=>void};
+ let batches:Batch[]=[],frame=0,closed=false;
+ function draw(now:number){
+  frame=0;if(closed||!ctx)return;
+  ctx.clearRect(0,0,w,h);
+  const active:Batch[]=[];
+  for(const batch of batches){
+   const elapsed=Math.max(0,now-batch.start)/Math.max(1,batch.duration)*.72;
+   const {snapshot}=batch,ox=snapshot.left-left,oy=snapshot.top-top;
+   let alive=false,lastColor='',lastAlpha=-1;
+   for(const p of snapshot.particles){
+    const t=Math.max(0,elapsed-p.delay),f=t/p.life;if(f>=1)continue;
+    alive=true;
+    const alpha=Math.ceil((1-f*f)*16)/16;
+    if(alpha!==lastAlpha){ctx.globalAlpha=alpha;lastAlpha=alpha;}
+    if(p.color!==lastColor){ctx.fillStyle=p.color;lastColor=p.color;}
+    const size=p.size*Math.max(.35,1-f*.65);
+    ctx.fillRect(ox+p.x+p.vx*t*t,oy+p.y+p.vy*t-20*t*t,size,size);
+   }
+   if(alive&&now-batch.start<batch.duration)active.push(batch);else batch.done();
+  }
+  batches=active;
+  if(batches.length)frame=requestAnimationFrame(draw);
+ }
+ return {
+  add(snapshot:DustSnapshot,duration:number,done:()=>void){
+   if(closed||!snapshot.particles.length){done();return;}
+   batches.push({snapshot,start:performance.now(),duration,done});
+   if(!frame)frame=requestAnimationFrame(draw);
+  },
+  dispose(){
+   if(closed)return;closed=true;cancelAnimationFrame(frame);canvas.remove();
+   const remaining=batches;batches=[];remaining.forEach(batch=>batch.done());
+  }
+ };
 }
