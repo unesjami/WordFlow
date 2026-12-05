@@ -19,6 +19,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const [composing,setComposing]=useState(false);
  const [saving,setSaving]=useState(false);
  const [focusedPane,setFocusedPane]=useState<Language|null>(null);
+ const [selectedPane,setSelectedPane]=useState<Language>('en');
  const draft=useRef<Word|null>(null),lastSaved=useRef(''),session=useRef(0),revision=useRef(0),lock=useRef(false);
  const wordsRef=useRef(words),saveRef=useRef(onSave);
  wordsRef.current=words;saveRef.current=onSave;
@@ -33,7 +34,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const voice=useVoiceInput((language,transcript)=>{edit(language,transcript);});
  const latest=useRef({source,clean,result,composing});latest.current={source,clean,result,composing};
  const dictating=voice.listening!==null;
- const focusState=useRef({source,dictating,composing});focusState.current={source,dictating,composing};
+ const focusState=useRef({selectedPane,dictating,composing});focusState.current={selectedPane,dictating,composing};
  // Restore the active language input when entering Translate or returning
  // from another browser tab/window. Do not steal focus during dictation,
  // IME composition, or ordinary interactions within the page.
@@ -48,7 +49,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     if(document.visibilityState!=='visible'||!document.hasFocus()||state.dictating||state.composing)return;
     const active=document.activeElement;
     if(active===englishRef.current||active===persianRef.current)return;
-    const input=state.source==='en'?englishRef.current:persianRef.current;
+    const input=state.selectedPane==='en'?englishRef.current:persianRef.current;
     if(input?.isConnected)input.focus({preventScroll:true});
    });
   }
@@ -125,6 +126,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>{mounted=false;observer?.disconnect();};
  },[text,visible,status,focusedPane,source]);
  function edit(language:Language,value:string){
+  setSelectedPane(language);
   const next=value.slice(0,500);
   // Whitespace edits do not invalidate an otherwise identical request.
   if(language===source&&next.trim()===clean){setText(next);return;}
@@ -136,7 +138,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
  function swap(){
   voice.cancel();
-  const next=target;revision.current++;
+  const next=target;setSelectedPane(next);revision.current++;
   if(valid){setSource(next);setText(valid.slice(0,500));setResult({source:next,text:valid.slice(0,500).trim(),value:text.trim()});setStatus('ready');}
   else{setSource(next);setText('');setResult(null);setStatus('idle');}
   focus(next);
@@ -158,7 +160,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" data-input-focused={focusedPane!==null} aria-label="Live translation">
-  <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={source==='fa'}>دری</span></div>
+  <div className="wf-live-language-bar"><span data-active={selectedPane==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={selectedPane==='fa'}>دری</span></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
     const active=source===language,content=active?text:visible,name=language==='en'?'English':'Dari',copyKey='live:'+language;
@@ -166,10 +168,10 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     // Remove it when the output is focused so editing never includes the dots.
     const pending=!active&&status==='loading';
     const animateDots=pending&&focusedPane!==language;
-    return <div className="wf-live-pane" key={language} data-language={language} data-source={active} data-voice={voice.listening===language}>
+    return <div className="wf-live-pane" key={language} data-language={language} data-selected={selectedPane===language} data-source={active} data-voice={voice.listening===language}>
      <div className="wf-live-text-wrap" data-pending={animateDots}>
      {animateDots&&<div className="wf-live-text-mirror" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-hidden="true">{content}<span className="wf-translation-dots"><i>.</i><i>.</i><i>.</i></span></div>}
-     <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>setFocusedPane(language)} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/></div>
+     <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={selectedPane===language?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>{setFocusedPane(language);setSelectedPane(language);}} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/></div>
      <div className="wf-live-actions">
       <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language&&voice.phase!=='stopping'?<span ref={voice.meterRef} className="wf-voice-meter" data-phase={voice.phase} aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</span>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
