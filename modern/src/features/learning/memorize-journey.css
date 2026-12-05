@@ -1,0 +1,10 @@
+.wf-memo-journey-hero{position:relative;overflow:hidden;background:linear-gradient(125deg,var(--soft),var(--surface))!important;border:1px solid var(--line);isolation:isolate}
+.wf-memo-journey-hero:before{content:"";position:absolute;z-index:-1;right:-70px;top:-120px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,var(--accent),transparent 69%);opacity:.11;pointer-events:none}
+.wf-memo-orbit{position:relative;width:clamp(88px,16vw,132px);aspect-ratio:1;flex:none;display:grid;place-items:center}
+.wf-memo-orbit svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:7}
+.wf-memo-orbit-track{stroke:var(--line)}.wf-memo-orbit-value{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .4s ease}
+.wf-memo-orbit>div{display:grid;justify-items:center;gap:2px;max-width:80%}.wf-memo-orbit strong{font-size:clamp(15px,2vw,23px);line-height:1.2;color:var(--ink)}.wf-memo-orbit small{font-size:10px;color:var(--muted)}
+.wf-memo-options{color:var(--muted);font-size:13px}.wf-memo-options summary{cursor:pointer;min-height:38px;display:list-item;padding:10px 0}.wf-memo-options .wf-memo-secondary-actions{padding-top:6px}
+.wf-memorize .wf-memo-card{animation:wf-memo-enter .22s ease both}.wf-memo-result-progress{width:100%;max-width:400px}
+@keyframes wf-memo-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.wf-memorize .wf-memo-card{animation:none}.wf-memo-orbit-value{transition:none}}
