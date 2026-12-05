@@ -25,7 +25,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  wordsRef.current=words;saveRef.current=onSave;
  const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
  const panelsRef=useRef<HTMLDivElement>(null);
- const target=opposite(source),clean=text.trim();
+ const clean=text.trim();
  const {visible,current:valid}=translationDisplay(result,source,text);
  const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
  const key=valid?JSON.stringify([pair.en.trim(),pair.fa.trim()]):'';
@@ -139,10 +139,11 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
  function swap(){
   voice.cancel();
-  const next=target;setSelectedPane(next);revision.current++;
+  const next=opposite(selectedPane);setSelectedPane(next);
+  if(next===source){focus(next);return;}
   if(valid&&valid.length>TRANSLATION_LIMIT){onError('The translated text exceeds the '+TRANSLATION_LIMIT+' character input limit. Shorten it before switching languages.');setSelectedPane(source);return;}
-  if(valid){setSource(next);setText(valid);setResult({source:next,text:valid.trim(),value:text.trim()});setStatus('ready');}
-  else{setSource(next);setText('');setResult(null);setStatus('idle');}
+  if(valid){revision.current++;setSource(next);setText(valid);setResult({source:next,text:valid.trim(),value:text.trim()});setStatus('ready');}
+  else{focus(next);return;}
   focus(next);
  }
  async function save(memorize=false){
@@ -162,7 +163,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" data-input-focused={focusedPane!==null} aria-label="Live translation">
-  <div className="wf-live-language-bar"><span data-active={selectedPane==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={selectedPane==='fa'}>دری</span></div>
+  <div className="wf-live-language-bar"><span data-active={selectedPane==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch language" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa-AF" data-active={selectedPane==='fa'}>دری</span></div>
   <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
     const active=source===language,content=active?text:visible,name=language==='en'?'English':'Dari',copyKey='live:'+language;
