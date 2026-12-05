@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,Check,Copy,Plus,RefreshCw,Mic} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem} from '../../domain';
-import {savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
+import {TRANSLATION_LIMIT,savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
 import {PronounceButton} from '../learning/PronounceButton';
 import {stopSpeech} from '../../services/speech';
 import {useVoiceInput} from './useVoiceInput';
@@ -127,7 +127,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  },[text,visible,status,focusedPane,source]);
  function edit(language:Language,value:string){
   setSelectedPane(language);
-  const next=value.slice(0,500);
+  const next=value.slice(0,TRANSLATION_LIMIT);
   // Whitespace edits do not invalidate an otherwise identical request.
   if(language===source&&next.trim()===clean){setText(next);return;}
   revision.current++;
@@ -139,7 +139,8 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  function swap(){
   voice.cancel();
   const next=target;setSelectedPane(next);revision.current++;
-  if(valid){setSource(next);setText(valid.slice(0,500));setResult({source:next,text:valid.slice(0,500).trim(),value:text.trim()});setStatus('ready');}
+  if(valid&&valid.length>TRANSLATION_LIMIT){onError('The translated text exceeds the '+TRANSLATION_LIMIT+' character input limit. Shorten it before switching languages.');setSelectedPane(source);return;}
+  if(valid){setSource(next);setText(valid);setResult({source:next,text:valid.trim(),value:text.trim()});setStatus('ready');}
   else{setSource(next);setText('');setResult(null);setStatus('idle');}
   focus(next);
  }
@@ -171,12 +172,12 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     return <div className="wf-live-pane" key={language} data-language={language} data-selected={selectedPane===language} data-source={active} data-voice={voice.listening===language}>
      <div className="wf-live-text-wrap" data-pending={animateDots}>
      {animateDots&&<div className="wf-live-text-mirror" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-hidden="true">{content}<span className="wf-translation-dots"><i>.</i><i>.</i><i>.</i></span></div>}
-     <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={selectedPane===language?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>{setFocusedPane(language);setSelectedPane(language);}} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/></div>
+     <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={selectedPane===language?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>{setFocusedPane(language);setSelectedPane(language);}} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={TRANSLATION_LIMIT} spellCheck={false}/></div>
      <div className="wf-live-actions">
       <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language&&voice.phase!=='stopping'?<span ref={voice.meterRef} className="wf-voice-meter" data-phase={voice.phase} aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</span>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
       </div>
-      {active?<span className="wf-live-counter">{text.length}/500</span>:<div className="wf-live-result-meta">
+      {active?<span className="wf-live-counter">{text.length}/{TRANSLATION_LIMIT}</span>:<div className="wf-live-result-meta">
        {pending&&<span className="sr-only" role="status">Translation updating</span>}
        {status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={14}/> Retry</button></div>}
        {key&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}

@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -81,5 +81,43 @@ describe('Afghan Dari localization',()=>{
   const words=[{en:'Hello, how are you?\nHospital',fa:'سلام چطوری؟\nبیمارستان',kept:false,timestamp:1}];
   expect(savedTranslation(words,words[0].en,'en')).toBe('سلام، چطور هستید؟\nشفاخانه');
   expect(words[0].fa).toBe('سلام چطوری؟\nبیمارستان');
+ });
+});
+
+describe('5000 character translation input',()=>{
+ afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+ it('accepts exactly 5000 characters and translates every part',async()=>{
+  const input=('word '.repeat(999)+'words').slice(0,TRANSLATION_LIMIT);
+  expect(input.length).toBe(5000);
+  const requests:string[]=[];
+  vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
+   const q=new URL(url).searchParams.get('q')!;requests.push(q);
+   return response([[[q]]]);
+  }));
+  expect(await translate(input,'en','fa')).toBe(input);
+  expect(requests.join(' ')).toBe(input);
+  expect(requests.length).toBeGreaterThan(1);
+ });
+ it('rejects more than 5000 characters before requesting a translation',async()=>{
+  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+  await expect(translate('a'.repeat(5001),'en','fa')).rejects.toThrow('5000');
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('preserves Unicode and all input characters while bounding request bytes',()=>{
+  const input='سلام دنیا '.repeat(170)+'🙂'.repeat(400);
+  const parts=splitProviderText(input,480);
+  expect(parts.join('')).toBe(input);
+  expect(parts.every(part=>new TextEncoder().encode(part).length<=480)).toBe(true);
+ });
+ it('splits fallback requests to fit their smaller payload limit',async()=>{
+  const input='word '.repeat(150).trim(),requests:string[]=[];
+  vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
+   if(url.includes('googleapis'))return {ok:false};
+   const q=new URL(url).searchParams.get('q')!;requests.push(q);
+   return response({responseStatus:200,responseData:{translatedText:q}});
+  }));
+  expect(await translate(input,'en','fa')).toBe(input);
+  expect(requests.length).toBeGreaterThan(1);
+  expect(requests.every(q=>new TextEncoder().encode(q).length<=480)).toBe(true);
  });
 });

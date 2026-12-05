@@ -9,7 +9,8 @@ describe('live speech input',()=>{
  });
  it('supports Persian interim speech and enforces the input length',()=>{
   expect(recognitionText([item('سلام',true),item('چطور هستی')])).toBe('سلام چطور هستی');
-  expect(recognitionText([item('a'.repeat(550))])).toHaveLength(500);
+  expect(recognitionText([item('a'.repeat(5000))])).toHaveLength(5000);
+  expect(recognitionText([item('a'.repeat(5500))])).toHaveLength(5000);
  });
  it('requests continuous interim recognition for both languages',()=>{
   const rec={lang:'',continuous:false,interimResults:false};configureRecognition(rec,'en');expect(rec).toEqual({lang:'en-US',continuous:true,interimResults:true});configureRecognition(rec,'fa');expect(rec.lang).toBe('fa-IR');

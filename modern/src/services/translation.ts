@@ -1,4 +1,5 @@
 import type {Word} from '../domain';
+export const TRANSLATION_LIMIT=5000;
 export type Language='en'|'fa';
 export type TranslationResult={source:Language;text:string;value:string};
 // Retain the last successful output only for the same source language.
@@ -75,7 +76,7 @@ export function savedTranslation(words:readonly Word[],text:string,source:Langua
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
  const clean=cleanText(text);
- if(!clean||text.trim().length>500||source===target)throw new Error('Enter 1–500 characters in the source language.');
+ if(!clean||text.length>TRANSLATION_LIMIT||source===target)throw new Error('Enter 1–'+TRANSLATION_LIMIT+' characters in the source language.');
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  const lines=clean.split('\n'),results=Array<string>(lines.length).fill('');
  const controller=new AbortController(),abort=()=>controller.abort();
@@ -91,7 +92,7 @@ export async function translate(text:string,source:Language,target:Language,sign
    if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
    let pending=unique.get(line);
    if(!pending){
-    pending=translateLine(line,source,target,controller.signal).then(value=>{
+    pending=translateLongLine(line,source,target,controller.signal).then(value=>{
      const single=value.replace(/\s*\n\s*/g,' ').trim();
      return target==='fa'?localizeDari(line,single):single;
     });
@@ -103,6 +104,34 @@ export async function translate(text:string,source:Language,target:Language,sign
  try{await Promise.all(Array.from({length:Math.min(4,lines.length)},worker));return results.join('\n');}
  catch(error){controller.abort();throw error;}
  finally{signal?.removeEventListener('abort',abort);}
+}
+// Bound URL payloads by UTF-8 bytes, preferring word boundaries and
+// retaining every source character, including supplementary Unicode.
+export function splitProviderText(text:string,maxBytes:number):string[]{
+ const encoder=new TextEncoder(),parts:string[]=[];
+ const limit=Math.max(4,Math.floor(maxBytes));
+ let part='',bytes=0;
+ for(const token of text.match(/\S+\s*|\s+/gu)??[]){
+  const size=encoder.encode(token).length;
+  if(bytes+size>limit&&part){parts.push(part);part='';bytes=0;}
+  if(size<=limit){part+=token;bytes+=size;continue;}
+  for(const char of token){
+   const n=encoder.encode(char).length;
+   if(bytes+n>limit&&part){parts.push(part);part='';bytes=0;}
+   part+=char;bytes+=n;
+  }
+ }
+ if(part)parts.push(part);
+ return parts;
+}
+async function translateLongLine(line:string,source:Language,target:Language,signal:AbortSignal):Promise<string>{
+ const parts=splitProviderText(line,1400);
+ const translated:string[]=[];
+ for(const part of parts){
+  if(signal.aborted)throw new DOMException('Aborted','AbortError');
+  if(part.trim())translated.push(await translateLine(part.trim(),source,target,signal));
+ }
+ return translated.join(' ');
 }
 async function translateLine(clean:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
@@ -130,9 +159,20 @@ async function translateLine(clean:string,source:Language,target:Language,signal
    const controller=new AbortController();controllers.add(controller);
    try{
     const provider=providers[index];
-    const response=await fetch(provider.url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!response.ok)throw Error('Translation service unavailable');
-    const result=provider.parse(await response.json()).trim();
+    // The alternate provider accepts smaller requests. Split only that
+    // fallback to preserve context for the preferred provider.
+    const parts=index===1?splitProviderText(clean,480).map(part=>part.trim()).filter(Boolean):[clean];
+    const values:string[]=[];
+    for(const part of parts){
+     if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+     const url=index===1?provider.url.replace('q='+q+'&','q='+encodeURIComponent(part)+'&'):provider.url;
+     const response=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+     if(!response.ok)throw Error('Translation service unavailable');
+     const value=provider.parse(await response.json()).trim();
+     if(!value)throw Error('Empty translation');
+     values.push(value);
+    }
+    const result=values.join(' ');
     if(!result)throw Error('Empty translation');
     if(settled)return;
     if(index===0||primaryFailed){finish(result);return;}

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import type {Language} from '../../services/translation';
+import {TRANSLATION_LIMIT,type Language} from '../../services/translation';
 import {startVoiceMeter,quietVoiceLevels} from './voiceMeter';
 type SpeechResult={isFinal:boolean;0:{transcript:string}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
@@ -9,7 +9,7 @@ function constructorForBrowser(){if(typeof window==='undefined')return undefined
 export function recognitionText(results:ArrayLike<SpeechResult>):string{
  // The browser supplies the full result list, including mutable interim text.
  // Rebuild rather than append it, otherwise corrected interim words duplicate.
- return Array.from(results).map(result=>result[0]?.transcript.trim()??'').filter(Boolean).join(' ').slice(0,500);
+ return Array.from(results).map(result=>result[0]?.transcript.trim()??'').filter(Boolean).join(' ').slice(0,TRANSLATION_LIMIT);
 }
 export function configureRecognition(rec:Pick<Recognition,'lang'|'continuous'|'interimResults'>,language:Language){
  rec.lang=language==='en'?'en-US':'fa-IR';rec.continuous=true;rec.interimResults=true;
@@ -65,7 +65,7 @@ export function useVoiceInput(onTranscript:(language:Language,text:string)=>void
      lastText=text;callback.current(language,text);
      if(!active.current?.stopping){watchdog.arm(recognitionWatchdogMs);if(speaking)silence.clear();else silence.arm();}
     }
-    if(text.length>=500){stop();return;}
+    if(text.length>=TRANSLATION_LIMIT){stop();return;}
    };
    rec.onerror=event=>{
     if(!current())return;const stopped=!!active.current?.stopping;finish();
