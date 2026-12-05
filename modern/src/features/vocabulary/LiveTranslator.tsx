@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,Check,Copy,Plus,X,RefreshCw,Mic} from 'lucide-react';
+import {ArrowLeftRight,Check,Copy,Plus,RefreshCw,Mic} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem} from '../../domain';
 import {savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
@@ -107,10 +107,6 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   setSource(language);setText(next);setStatus(next.trim()?'loading':'idle');
  }
  function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
- function clear(){
-  voice.cancel();
-  revision.current++;session.current++;draft.current=null;lastSaved.current='';setText('');setResult(null);setStatus('idle');focus(source);
- }
  function swap(){
   voice.cancel();
   const next=target;revision.current++;
@@ -150,7 +146,6 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
      <div className="wf-live-actions">
       <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language&&voice.phase!=='stopping'?<span ref={voice.meterRef} className="wf-voice-meter" data-phase={voice.phase} aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</span>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
-       {active&&text&&<button type="button" className="wf-live-icon" aria-label="Clear text" title="Clear text" onClick={clear}><X size={19}/></button>}
       </div>
       {active?<span className="wf-live-counter">{text.length}/500</span>:<div className="wf-live-result-meta">
        {pending&&<span className="sr-only" role="status">Translation updating</span>}
