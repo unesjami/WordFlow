@@ -15,7 +15,7 @@ export function preferredVoices(voices:SpeechSynthesisVoice[]){
 function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(quality.test(v.name)?80:0)+(unwanted.test(v.name)?-60:0)+(/^en[-_]us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
 function cancelPlayback():boolean{
  request++;pendingText='';clearTimeout(timer);lookup?.abort();lookup=null;
- if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;player.pause();player.removeAttribute('src');player.load();}
+ if(audio){const player=audio;audio=null;player.onended=null;player.onerror=null;player.onplaying=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}}
  const previous=active;active=null;
  if(previous){previous.onstart=null;previous.onboundary=null;previous.onend=null;previous.onerror=null;}
  if(phase!=='idle'||owner!==null)publish('idle',null);
@@ -30,6 +30,7 @@ function cancelPlayback():boolean{
 }
 // React effect cleanup must return void, not an internal cancellation flag.
 export function stopSpeech():void{cancelPlayback();}
+export function stopSpeechForOwner(key:string):void{if(owner===key)stopSpeech();}
 // Ask the browser for its voice catalogue before the first click. Some
 // engines populate it asynchronously after the initial getVoices call.
 if(typeof window!=='undefined'){
@@ -81,7 +82,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    let started=false;
    const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;player.pause();player.removeAttribute('src');player.load();playNext();};
    player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
-   player.onended=()=>{if(current()){clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);}};
+   player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
    try{void Promise.resolve(player.play()).catch(fallback);}catch{fallback();}
   };playNext();
@@ -115,7 +116,9 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    if(id!==request)return;
    if(Date.now()>=requestDeadline){fallbackRecorded();return;}
    if(index>=choices.length){fallbackRecorded();return;}
-   const voice=choices[index++],utterance=new SpeechSynthesisUtterance(value);
+   const voice=choices[index++];
+   let utterance:SpeechSynthesisUtterance;
+   try{utterance=new SpeechSynthesisUtterance(value);}catch{fallbackRecorded();return;}
    const voiceKey=voice?.voiceURI??'implicit-English';
    if(voice)attempted.add(voice.voiceURI);
    utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
@@ -161,12 +164,13 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     timer=setTimeout(watchPlayback,200);
    };
    const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
+   const queuedAt=performance.now();
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
    utterance.onend=event=>{
     if(!current())return;
     // An immediate, zero-duration end with no start/boundary is not
     // successful playback. Do not require a second user click.
-    if(!started&&event?.elapsedTime===0){fallback(true);return;}
+    if(!started&&(event?.elapsedTime===0||(!event?.elapsedTime&&performance.now()-queuedAt<350))){fallback(true);return;}
     complete();
    };
    utterance.onerror=()=>fallback();

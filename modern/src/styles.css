@@ -1206,3 +1206,23 @@ body{min-width:0}
 .wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus-visible{outline:1px solid var(--accent);outline-offset:-2px;background:var(--soft)!important;color:var(--accent)}
 .wf-library-panel .wf-entry-delete:focus-visible{outline-color:var(--wf-danger);color:var(--wf-danger)}
 @media(forced-colors:active){.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus-visible{outline:2px solid Highlight;outline-offset:-3px}}
+
+/* Shared pronunciation and learning controls. */
+.wf-page .wf-pronounce{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:0!important;border-radius:8px;background:transparent;color:var(--muted);box-shadow:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.wf-page .wf-pronounce[data-label=true]{width:auto;height:auto;min-height:44px;padding:8px 14px;font-weight:700}
+.wf-page .wf-pronounce:hover,.wf-page .wf-pronounce[data-phase=loading],.wf-page .wf-pronounce[data-phase=playing],.wf-page .wf-pronounce[data-failed=true]{color:var(--accent);background:transparent}
+.wf-page .wf-pronounce:focus{outline:none;box-shadow:none}
+.wf-page .wf-pronounce:focus-visible{outline:1px solid var(--accent);outline-offset:-2px;background:var(--soft)!important}
+.wf-page .wf-pronounce svg{flex:none;pointer-events:none}
+.wf-memorize .wf-memo-list li{content-visibility:visible;contain-intrinsic-size:none}
+.wf-memorize .wf-memo-list .wf-pronounce{position:relative;z-index:1;align-self:center}
+.wf-memorize .wf-memo-card .wf-pronounce{width:44px;height:44px;min-width:44px;min-height:44px}
+.wf-memorize :is(.wf-memo-primary,.wf-memo-retry,.wf-memo-text-button,.wf-memo-more,.wf-learning-choice):focus-visible{outline:1px solid var(--accent);outline-offset:-3px}
+.wf-memorize .wf-memo-primary:focus-visible{outline-color:white}
+.wf-memorize .wf-memo-primary{box-shadow:none}
+.wf-memorize .wf-memo-primary:active:not(:disabled){transform:translateY(1px)}
+.wf-memorize .wf-memo-retry{border:0}
+.wf-memo-exercise .wf-learning-choice{border-radius:12px}
+.wf-memo-exercise button{touch-action:manipulation}
+@media(max-width:760px){.wf-page .wf-pronounce{width:44px;height:44px;min-width:44px;min-height:44px}.wf-page .wf-pronounce[data-label=true]{width:auto}}
+@media(forced-colors:active){.wf-page .wf-pronounce:focus-visible{outline:2px solid Highlight;outline-offset:-3px}}

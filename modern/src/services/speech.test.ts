@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,speakEnglish,stopSpeech,getSpeechState} from './speech';
+import {preferredVoices,speakEnglish,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -255,5 +255,30 @@ describe('first-click reliability',()=>{
   spoken[0].onend?.({elapsedTime:0});vi.advanceTimersByTime(120);
   expect(spoken).toHaveLength(2);spoken[1].onstart?.();spoken[1].onend?.({elapsedTime:.5});
   expect(getSpeechState().phase).toBe('idle');
+ });
+});
+
+describe('Memorize pronunciation lifecycle',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('keeps Memorize playback alive when an old control unmounts',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('Natural English','en-US')],speak:(u:Utterance)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Apple',vi.fn(),'translate');spoken[0].onstart?.();
+  speakEnglish('Banana',vi.fn(),'memorize');stopSpeechForOwner('translate');
+  vi.advanceTimersByTime(120);expect(spoken.map(u=>u.text)).toEqual(['Apple','Banana']);
+  spoken[1].onstart?.();expect(getSpeechState()).toEqual({phase:'playing',owner:'memorize'});
+  stopSpeechForOwner('memorize');expect(getSpeechState().phase).toBe('idle');
+ });
+ it('recovers immediate silent end without elapsedTime',()=>{
+  vi.useFakeTimers();
+  class Utterance{lang='';onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('Natural English','en-US')],speak:(u:Utterance)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Practice',vi.fn(),'memorize');spoken[0].onend?.();vi.advanceTimersByTime(120);
+  expect(spoken).toHaveLength(2);spoken[1].onstart?.();spoken[1].onend?.();expect(getSpeechState().phase).toBe('idle');
  });
 });
