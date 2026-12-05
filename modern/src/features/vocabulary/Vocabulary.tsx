@@ -12,7 +12,7 @@ import {recordActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
-import {upsertLiveTranslation,removeHistoryReference,restoreHistoryEntry,clearHistory,historyItems,setMemorizeItem} from './model';
+import {upsertLiveTranslation,removeHistoryReference,restoreHistoryEntry,clearHistoryWithUndo,restoreClearedHistory,historySweep,historyItems,setMemorizeItem,type ClearedHistoryEntry} from './model';
 import {LiveTranslator} from './LiveTranslator';
 import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
@@ -48,7 +48,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   return()=>{deletionScope.current++;deletionEffects.current.forEach(stop=>stop());deletionEffects.current.clear();};
  },[view,userId,reduceMotion]);
 
- const [undos,setUndos]=useState<{id:string;word:Word;index:number;retained:Word|null;expires:number}[]>([]);
+ const [undos,setUndos]=useState<({id:string;expires:number}&({kind:'single';word:Word;index:number;retained:Word|null}|{kind:'history';entries:ClearedHistoryEntry[]}))[]>([]);
  const [historyReset,setHistoryReset]=useState(0);
  const [historyClearing,setHistoryClearing]=useState(false);
  const historyScrollRef=useRef<HTMLDivElement>(null);
@@ -216,7 +216,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    const {index,retained}=removalResult;
    setWords(items=>items?.flatMap(item=>item!==word?[item]:retained?[retained]:[])??null);
    const now=Date.now();setUndoNow(now);
-   setUndos(items=>[...items,{id:crypto.randomUUID(),word,index,retained,expires:now+5000}]);
+   setUndos(items=>[...items,{id:crypto.randomUUID(),kind:'single',word,index,retained,expires:now+5000}]);
   }catch(e){
    await animation;clean();
    if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Save failed. Reload before retrying.');}
@@ -243,7 +243,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   if(ok)recordActivity(userId,'review',review.interval>0);
   return ok;
  }
- async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||Date.now()>=item.expires)return;const next=restoreHistoryEntry(local.words,item.word,item.index,item.retained);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
+ async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||Date.now()>=item.expires)return;const next=item.kind==='history'?restoreClearedHistory(local.words,item.entries):restoreHistoryEntry(local.words,item.word,item.index,item.retained);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
  async function clearTranslationHistory(){
   const local=snapshot.current;if(!local||locked.current||blocked||!historyItems(local.words).length)return;
@@ -269,30 +269,32 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    cancelMotion=()=>{animations.forEach(a=>a.cancel());finish();};
    deletionEffects.current.add(cancelMotion);
    try{
-    const stagger=Math.min(26,160/Math.max(1,rows.length-1));
+    const timing=historySweep(rows.length);
     rows.forEach((row,i)=>animations.push(row.animate([
-     {opacity:1,transform:'translate3d(0,0,0) scale(1)'},
-     {opacity:.7,transform:'translate3d(8px,-2px,0) scale(.99)',offset:.3},
-     {opacity:0,transform:'translate3d(36px,-8px,0) scale(.965)'}
-    ],{duration:260,delay:i*stagger,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'})));
+     {opacity:1,transform:'translate3d(0,0,0) scale(1)',clipPath:'inset(0 0 0 0 round 0px)'},
+     {opacity:.65,transform:'translate3d(5px,-2px,0) scale(.99)',clipPath:'inset(0 0 0 0 round 0px)',offset:.32},
+     {opacity:0,transform:'translate3d(18px,-8px,0) scale(.975)',clipPath:'inset(0 0 100% 0 round 6px)'}
+    ],{...timing[i],easing:'cubic-bezier(.32,.05,.45,1)',fill:'forwards'})));
     void Promise.allSettled(animations.map(a=>a.finished)).then(finish);
-    timeout=setTimeout(finish,500);
+    timeout=setTimeout(finish,2020);
    }catch{cancelMotion();}
   });
   try{
    const saved=await serializeLocal(async()=>{
     if(generation.current!==current)return null;
     const previous=snapshot.current;if(!previous)return null;
-    const next=clearHistory(previous.words);
-    const updated=makeSnapshot(userId,next,previous.revision,true);
+    const cleared=clearHistoryWithUndo(previous.words);
+    const updated=makeSnapshot(userId,cleared.words,previous.revision,true);
     await storeLocal(updated,previous.version);
     if(generation.current!==current)return null;
     snapshot.current=updated;
-    return updated;
+    return {snapshot:updated,entries:cleared.entries};
    });
    await animation;
    if(generation.current!==current||!saved)return;
-   setWords(saved.words);setSyncStatus('Pending sync');setUndos([]);setHistoryReset(n=>n+1);
+   setWords(saved.snapshot.words);setSyncStatus('Pending sync');setHistoryReset(n=>n+1);
+   const now=Date.now();setUndoNow(now);
+   setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),kind:'history',entries:saved.entries,expires:now+5000}]);
    if(scroll)scroll.scrollTop=0;
   }catch(e){
    if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Could not clear history. Reload and try again.');}
@@ -386,8 +388,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </section></>}
  </motion.div></section>{undos.length>0&&<div key="undo-stack" ref={undoStackRef} className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">
  <div className="wf-undo-stack-list" style={{'--undo-count':undos.length} as CSSProperties}>{undos.map((item,i)=>{const remaining=Math.max(0,Math.min(5000,item.expires-undoNow)),depth=undos.length-1-i,hidden=!undoOpen&&depth>0;return <motion.div key={item.id} className="wf-undo-toast wf-undo-stack-card" data-expires={item.expires} data-covered={hidden} style={{'--undo-depth':depth,zIndex:i+1} as CSSProperties} initial={{opacity:0}} animate={{opacity:1}} transition={{duration:reduceMotion?0:.14}}>
- <div className="wf-undo-description"><span role="status">{entryKind(item.word)==='sentence'?'Sentence deleted':'Word deleted'}</span></div>
- <button type="button" tabIndex={hidden?-1:0} disabled={hidden||busy||blocked} aria-label={"Undo deletion of "+item.word.en} onClick={()=>void restoreEntry(item.id)}>Undo</button>
+ <div className="wf-undo-description"><span role="status">{item.kind==='history'?'History cleared':entryKind(item.word)==='sentence'?'Sentence deleted':'Word deleted'}</span></div>
+ <button type="button" tabIndex={hidden?-1:0} disabled={hidden||busy||blocked} aria-label={item.kind==='history'?'Undo clearing history':"Undo deletion of "+item.word.en} onClick={()=>void restoreEntry(item.id)}>Undo</button>
  <span className="wf-undo-count" aria-hidden="true"><svg viewBox="0 0 28 28" className="wf-undo-ring"><circle cx="14" cy="14" r="11" className="wf-undo-ring-bg"/><circle cx="14" cy="14" r="11" pathLength="1" strokeDasharray="1" strokeDashoffset={1-remaining/5000} className="wf-undo-ring-fg"/></svg><span>{Math.ceil(remaining/1000)}</span></span>
 
  </motion.div>;})}</div>

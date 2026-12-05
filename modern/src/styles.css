@@ -1349,3 +1349,14 @@ body{min-width:0}
 @keyframes wf-clear-icon{0%{transform:scale(1)}35%{transform:scale(.83) rotate(-7deg)}100%{transform:scale(1)}}
 @keyframes wf-history-empty{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.wf-history-clear[data-clearing=true] svg,.wf-library-panel .wf-collection-empty{animation:none}}
+
+/* Soft, slightly larger mic control; both states reserve the same space. */
+.wf-live-icon.wf-voice-input{width:42px;height:42px;min-width:42px;min-height:42px;border-radius:14px;transition:background .18s ease,color .18s ease}
+.wf-live-icon.wf-voice-input>svg{width:21px;height:21px}
+.wf-live-icon.wf-voice-input[data-listening=true]{background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);border-radius:15px;box-shadow:none}
+.wf-voice-meter{width:31px;height:30px;gap:2.5px}
+.wf-voice-meter i{width:3px;height:25px;border-radius:99px;opacity:.9;transition:transform 90ms cubic-bezier(.2,.7,.3,1)}
+.wf-voice-meter i:first-child,.wf-voice-meter i:last-child{opacity:.65}
+.wf-voice-meter i:nth-child(2),.wf-voice-meter i:nth-child(4){opacity:.82}
+@media(max-width:760px){.wf-live-icon.wf-voice-input{width:44px;height:44px;min-width:44px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){.wf-voice-meter i,.wf-live-icon.wf-voice-input{transition:none}}

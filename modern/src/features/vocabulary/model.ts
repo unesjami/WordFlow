@@ -45,3 +45,48 @@ export function restoreHistoryEntry(words:Word[],word:Word,index:number,retained
  }
  const next=[...words];next.splice(Math.min(index,next.length),0,word);return next;
 }
+
+export type ClearedHistoryEntry={word:Word;index:number;retained:Word|null};
+// Keep a reference to each retained learning record, plus the original position
+// of every visible history entry. Previously hidden items are not restored.
+export function clearHistoryWithUndo(words:Word[]){
+ const entries:ClearedHistoryEntry[]=[],next:Word[]=[];
+ words.forEach((word,index)=>{
+  const keep=isMemorizeItem(word)||!!word.review;
+  const retained=keep?(word.historyHidden?word:{...word,historyHidden:true}):null;
+  if(retained)next.push(retained);
+  if(!word.historyHidden)entries.push({word,index,retained});
+ });
+ return {words:next,entries};
+}
+export function restoreClearedHistory(words:Word[],entries:readonly ClearedHistoryEntry[]):Word[]{
+ const next=[...words],used=new Set<Word>();
+ // Match references first, then immutable content identity. Keep the latest
+ // review and enrollment data rather than restoring an old workspace snapshot.
+ for(const {word,index,retained} of entries){
+  let i=retained?next.indexOf(retained):-1;
+  if(i<0||used.has(next[i]))i=next.findIndex(w=>!used.has(w)&&w.timestamp===word.timestamp&&w.en===word.en&&w.fa===word.fa);
+  if(i>=0){
+   const current=next[i];
+   const restored=current.historyHidden?{...current,historyHidden:false}:current;
+   next[i]=restored;used.add(restored);
+  }else{
+   const restored={...word,historyHidden:false};next.splice(Math.min(index,next.length),0,restored);used.add(restored);
+  }
+ }
+ return next;
+}
+// Accelerate between consecutive visible rows, with a two-second upper bound.
+export function historySweep(count:number){
+ const n=Math.max(0,Math.floor(count));
+ if(!n)return [];
+ const total=Math.min(2000,500+220*n);
+ if(n===1)return [{delay:0,duration:Math.min(total,500)}];
+ const lastDuration=220,span=total-lastDuration;
+ return Array.from({length:n},(_,i)=>{
+  const progress=i/(n-1);
+  const delay=Math.round(span*(1-(1-progress)**2));
+  const duration=Math.min(total-delay,Math.round(440-220*progress));
+  return {delay,duration};
+ });
+}

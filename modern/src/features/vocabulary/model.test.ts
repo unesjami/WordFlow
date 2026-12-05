@@ -42,3 +42,35 @@ describe('separate translation history',()=>{
   expect(historyItems(result.words)).toHaveLength(1);expect(result.word.review).toEqual(original[0].review);
  });
 });
+
+import {clearHistoryWithUndo,restoreClearedHistory,historySweep} from './model';
+describe('bulk history undo',()=>{
+ it('restores every visible entry but leaves previously hidden items hidden',()=>{
+  const hidden={...original[0],en:'Hidden',historyHidden:true};
+  const plain={en:'Pear',fa:'ناک',timestamp:9,kept:false};
+  const all=[plain,original[0],hidden];const cleared=clearHistoryWithUndo(all);
+  expect(historyItems(cleared.words)).toHaveLength(0);
+  expect(cleared.entries).toHaveLength(2);
+  const restored=restoreClearedHistory(cleared.words,cleared.entries);
+  expect(historyItems(restored).map(w=>w.en)).toEqual(['Pear','Apple']);
+  expect(restored.find(w=>w.en==='Hidden')?.historyHidden).toBe(true);
+ });
+ it('preserves new translations and later learning updates',()=>{
+  const cleared=clearHistoryWithUndo(original);
+  const changed={...cleared.words[0],review:{due:100,interval:4,count:5,correct:4}};
+  const fresh={en:'New',fa:'جدید',timestamp:99,kept:false};
+  const restored=restoreClearedHistory([changed,fresh],cleared.entries);
+  expect(restored).toHaveLength(2);expect(restored[0].review).toEqual(changed.review);
+  expect(restored[0].historyHidden).toBe(false);expect(restored[1]).toBe(fresh);
+ });
+ it('preserves duplicate original records without overwriting each other',()=>{
+  const duplicate={...original[0]};const cleared=clearHistoryWithUndo([original[0],duplicate]);
+  expect(historyItems(restoreClearedHistory(cleared.words,cleared.entries))).toHaveLength(2);
+ });
+ it('accelerates the stagger and finishes within two seconds',()=>{
+  const timing=historySweep(12);
+  expect(timing[1].delay-timing[0].delay).toBeGreaterThan(timing[11].delay-timing[10].delay);
+  expect(Math.max(...timing.map(t=>t.delay+t.duration))).toBeLessThanOrEqual(2000);
+  expect(historySweep(0)).toEqual([]);
+ });
+});
