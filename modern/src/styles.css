@@ -1463,3 +1463,7 @@ body{min-width:0}
 /* Preserve row appearance while a Memorize state is being saved. */
 .wf-entry-memorize[data-saving=true]{opacity:1!important;cursor:default}
 .wf-entry-memorize .wf-memorize-glyph{display:grid;place-items:center;width:18px;height:18px}
+
+/* Lightweight Undo restoration wave; no animation controllers on history rows. */
+@keyframes wf-history-restore{from{opacity:0;transform:translate3d(0,-12px,0)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.wf-entry[data-restoring=true]{animation:none!important}}
