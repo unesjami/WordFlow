@@ -1324,3 +1324,11 @@ body{min-width:0}
 @keyframes wf-dictation-wave{0%,100%{transform:scaleY(.24)}50%{transform:scaleY(.95)}}
 @media(max-width:760px){.wf-voice-strip{padding:6px 10px;gap:8px}.wf-voice-wave{width:53px;gap:2px}.wf-voice-stop{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.wf-voice-wave i{animation:none!important;transform:scaleY(.65)}}
+
+/* Expand translation panes to content; only the page may scroll if needed. */
+.wf-page .wf-live-pane textarea{box-sizing:border-box;height:auto;min-height:clamp(82px,14vh,150px);max-height:none;overflow:hidden;flex:none;resize:none}
+.wf-live-pane .wf-live-actions{margin-top:auto}
+.wf-page.wf-vocabulary-page,.wf-signed-in .wf-page.wf-vocabulary-page{overflow-y:auto;overflow-x:hidden;align-content:start}
+.wf-page.wf-vocabulary-page>.wf-translator{flex:0 0 auto}
+.wf-page.wf-vocabulary-page>.wf-library-panel,.wf-signed-in .wf-vocabulary-page>.wf-library-panel{flex:1 1 0;min-height:150px}
+@media(max-width:760px){.wf-page .wf-live-pane textarea{min-height:clamp(55px,10vh,100px)}}

@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,Check,Copy,Plus,X,RefreshCw,Mic,Square} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem} from '../../domain';
@@ -23,6 +23,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const wordsRef=useRef(words),saveRef=useRef(onSave);
  wordsRef.current=words;saveRef.current=onSave;
  const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
+ const panelsRef=useRef<HTMLDivElement>(null);
  const target=opposite(source),clean=text.trim();
  const {visible,current:valid}=translationDisplay(result,source,text);
  const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
@@ -30,11 +31,43 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const existing=valid?words.find(w=>w.en===pair.en.trim()&&w.fa===pair.fa.trim()):undefined;
  const memorized=!!existing&&isMemorizeItem(existing);
  const voice=useVoiceInput((language,transcript)=>{edit(language,transcript);});
+ const latest=useRef({source,clean,result,composing});latest.current={source,clean,result,composing};
+ const dictating=voice.listening!==null;
+ const wasDictating=useRef(false);
+ // During dictation allow an in-flight translation to finish; otherwise
+ // continuous interim recognition can starve the output indefinitely.
+ useEffect(()=>{
+  const language=voice.listening;if(!language)return;
+  const controller=new AbortController();
+  let timer:ReturnType<typeof setTimeout>|undefined,lastRequested='';
+  async function tick(){
+   if(controller.signal.aborted)return;
+   const input=latest.current;
+   if(input.source===language&&input.clean&&!input.composing&&input.clean!==lastRequested){
+    const requested=input.clean;lastRequested=requested;
+    try{
+     const value=savedTranslation(wordsRef.current,requested,language!)??await translate(requested,language!,opposite(language!),controller.signal);
+     if(controller.signal.aborted)return;
+     if(latest.current.source===language&&latest.current.clean){
+      setResult({source:language!,text:requested,value});
+      setStatus(latest.current.clean===requested?'ready':'loading');
+     }
+    }catch{if(!controller.signal.aborted&&latest.current.source===language&&latest.current.clean===requested)setStatus('error');}
+   }
+   if(!controller.signal.aborted)timer=setTimeout(()=>void tick(),180);
+  }
+  void tick();
+  return()=>{clearTimeout(timer);controller.abort();};
+ },[voice.listening,retry]);
  useEffect(()=>{draft.current=null;lastSaved.current=key;},[historyReset]);
  useEffect(()=>{
   const current=++revision.current;
+  if(dictating){wasDictating.current=true;return;}
+  const finalDictation=wasDictating.current;wasDictating.current=false;
   if(!clean||composing){setStatus('idle');return;}
   const controller=new AbortController();
+  const previous=latest.current.result;
+  if(previous?.source===source&&previous.text===clean){setStatus('ready');return;}
   const cached=savedTranslation(wordsRef.current,clean,source);
   if(cached){setResult({source,text:clean,value:cached});setStatus('ready');return;}
   setStatus('loading');
@@ -42,9 +75,28 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
    void translate(clean,source,opposite(source),controller.signal).then(value=>{
     if(!controller.signal.aborted&&revision.current===current){setResult({source,text:clean,value});setStatus('ready');}
    }).catch(()=>{if(!controller.signal.aborted&&revision.current===current)setStatus('error');});
-  },350);
+  },finalDictation?0:350);
   return()=>{clearTimeout(timer);controller.abort();};
- },[clean,source,retry,composing]);
+ },[clean,source,retry,composing,dictating]);
+ // Grow to the full text, including line breaks and wrapping. Desktop panes
+ // share the larger height; stacked mobile panes size independently.
+ useLayoutEffect(()=>{
+  const panels=panelsRef.current,en=englishRef.current,fa=persianRef.current;if(!panels||!en||!fa)return;
+  let mounted=true;
+  function measure(){
+   if(!mounted||!en||!fa||!panels)return;
+   for(const box of [en,fa])box.style.height='0px';
+   const heights=[en,fa].map(box=>Math.max(box.scrollHeight,parseFloat(getComputedStyle(box).minHeight)||0));
+   const stacked=getComputedStyle(panels).gridTemplateColumns.split(' ').length===1;
+   [en,fa].forEach((box,i)=>{box.style.height=Math.ceil(stacked?heights[i]:Math.max(...heights))+'px';box.scrollTop=0;});
+  }
+  measure();
+  let previousWidth=panels.clientWidth;
+  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{if(panels.clientWidth!==previousWidth){previousWidth=panels.clientWidth;measure();}});
+  observer?.observe(panels);
+  void document.fonts?.ready.then(measure);
+  return()=>{mounted=false;observer?.disconnect();};
+ },[text,visible,status,focusedPane,source]);
  function edit(language:Language,value:string){
   const next=value.slice(0,500);
   // Whitespace edits do not invalidate an otherwise identical request.
@@ -84,7 +136,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" aria-label="Live translation">
   <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>فارسی <small>Persian</small></span></div>
-  <div className="wf-live-panels">
+  <div ref={panelsRef} className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
     const active=source===language,content=active?text:visible,name=language==='en'?'English':'Persian',copyKey='live:'+language;
     // The ellipsis is presentation only: copy, speech and history use content.

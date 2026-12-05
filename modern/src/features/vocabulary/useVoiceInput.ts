@@ -13,28 +13,56 @@ export function recognitionText(results:ArrayLike<SpeechResult>):string{
 export function configureRecognition(rec:Pick<Recognition,'lang'|'continuous'|'interimResults'>,language:Language){
  rec.lang=language==='en'?'en-US':'fa-IR';rec.continuous=true;rec.interimResults=true;
 }
+export const voiceSilenceMs=1800;
+export function createVoiceTimer(callback:()=>void){
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ function clear(){clearTimeout(timer);timer=undefined;}
+ return {clear,arm(delay=voiceSilenceMs){clear();timer=setTimeout(()=>{timer=undefined;callback();},delay);}};
+}
 export function useVoiceInput(onTranscript:(language:Language,text:string)=>void){
  const [listening,setListening]=useState<Language|null>(null),[error,setError]=useState('');
  const [phase,setPhase]=useState<'idle'|'starting'|'listening'|'speaking'|'stopping'>('idle');
- const active=useRef<{recognition:Recognition;language:Language;stopping:boolean}|null>(null),callback=useRef(onTranscript);callback.current=onTranscript;
+ const active=useRef<{recognition:Recognition;language:Language;stopping:boolean;stop:()=>void;dispose:()=>void}|null>(null),callback=useRef(onTranscript);callback.current=onTranscript;
  function disconnect(rec:Recognition){rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;rec.onspeechstart=null;rec.onspeechend=null;}
- function cancel(){const rec=active.current?.recognition;active.current=null;if(rec){disconnect(rec);try{rec.abort();}catch{}}setListening(null);setPhase('idle');setError('');}
- useEffect(()=>()=>{const rec=active.current?.recognition;active.current=null;if(rec){disconnect(rec);try{rec.abort();}catch{}}},[]);
+ function cancel(){const session=active.current;active.current=null;session?.dispose();setListening(null);setPhase('idle');setError('');}
+ useEffect(()=>()=>{const session=active.current;active.current=null;session?.dispose();},[]);
  function toggle(language:Language){
   const previous=active.current;
-  if(previous?.language===language){if(previous.stopping)return;previous.stopping=true;setPhase('stopping');try{previous.recognition.stop();}catch{cancel();}return;}
+  if(previous?.language===language){previous.stop();return;}
   cancel();const Ctor=constructorForBrowser();if(!Ctor){setError('Voice input is unavailable in this browser.');return;}
   try{
    const rec=new Ctor();configureRecognition(rec,language);
-   active.current={recognition:rec,language,stopping:false};setListening(language);setPhase('starting');
    const current=()=>active.current?.recognition===rec;
-   let lastText='';
-   rec.onstart=()=>{if(current())setPhase('listening');};
-   rec.onspeechstart=()=>{if(current()&&!active.current?.stopping)setPhase('speaking');};
-   rec.onspeechend=()=>{if(current()&&!active.current?.stopping)setPhase(p=>p==='stopping'?p:'listening');};
-   rec.onresult=event=>{if(!current())return;const text=recognitionText(event.results);if(text&&text!==lastText){lastText=text;callback.current(language,text);}if(text.length>=500&&!active.current?.stopping){if(active.current)active.current.stopping=true;setPhase('stopping');try{rec.stop();}catch{cancel();}}};
-   rec.onerror=event=>{if(!current())return;active.current=null;disconnect(rec);setListening(null);setPhase('idle');setError(event.error==='not-allowed'||event.error==='service-not-allowed'?'Allow microphone access to use voice input.':event.error==='no-speech'?'No speech detected. Try again.':event.error==='aborted'?'':'Voice input unavailable. Try again.');};
-   rec.onend=()=>{if(current()){active.current=null;disconnect(rec);setListening(null);setPhase('idle');}};
+   let lastText='',speaking=false;
+   const silence=createVoiceTimer(stop);
+   const finishTimer=createVoiceTimer(()=>{if(current()){active.current=null;dispose();setListening(null);setPhase('idle');}});
+   function dispose(){silence.clear();finishTimer.clear();disconnect(rec);try{rec.abort();}catch{}}
+   function finish(){if(!current())return;active.current=null;silence.clear();finishTimer.clear();disconnect(rec);setListening(null);setPhase('idle');}
+   function stop(){
+    const session=active.current;
+    if(!session||session.recognition!==rec||session.stopping)return;
+    session.stopping=true;silence.clear();setPhase('stopping');
+    // Preserve final recognition events before closing, but never leave the UI stuck.
+    finishTimer.arm(2200);
+    try{rec.stop();}catch{active.current=null;dispose();setListening(null);setPhase('idle');}
+   }
+   active.current={recognition:rec,language,stopping:false,stop,dispose};setListening(language);setPhase('starting');
+   rec.onstart=()=>{if(current()&&!active.current?.stopping){setPhase('listening');silence.arm(8000);}};
+   rec.onspeechstart=()=>{if(current()&&!active.current?.stopping){speaking=true;silence.clear();setPhase('speaking');}};
+   rec.onspeechend=()=>{if(current()&&!active.current?.stopping){speaking=false;setPhase('listening');silence.arm();}};
+   rec.onresult=event=>{
+    if(!current())return;
+    const text=recognitionText(event.results);
+    if(text&&text!==lastText){lastText=text;callback.current(language,text);}
+    if(text.length>=500){stop();return;}
+    if(!speaking&&!active.current?.stopping)silence.arm();
+   };
+   rec.onerror=event=>{
+    if(!current())return;const stopped=!!active.current?.stopping;finish();
+    setError(stopped||event.error==='aborted'?'':event.error==='not-allowed'||event.error==='service-not-allowed'?'Allow microphone access to use voice input.':event.error==='no-speech'?'No speech detected. Try again.':'Voice input unavailable. Try again.');
+   };
+   rec.onend=finish;
+   silence.arm(12000);
    rec.start();
   }catch{cancel();setError('Could not start voice input.');}
  }

@@ -1,5 +1,5 @@
-import {describe,it,expect} from 'vitest';
-import {recognitionText,configureRecognition} from './useVoiceInput';
+import {describe,it,expect,vi,afterEach} from 'vitest';
+import {recognitionText,configureRecognition,createVoiceTimer,voiceSilenceMs} from './useVoiceInput';
 const item=(transcript:string,isFinal=false)=>({0:{transcript},isFinal});
 describe('live speech input',()=>{
  it('shows interim words and replaces earlier partial text rather than appending duplicates',()=>{
@@ -13,5 +13,19 @@ describe('live speech input',()=>{
  });
  it('requests continuous interim recognition for both languages',()=>{
   const rec={lang:'',continuous:false,interimResults:false};configureRecognition(rec,'en');expect(rec).toEqual({lang:'en-US',continuous:true,interimResults:true});configureRecognition(rec,'fa');expect(rec.lang).toBe('fa-IR');
+ });
+});
+
+describe('automatic silence detection',()=>{
+ afterEach(()=>vi.useRealTimers());
+ it('stops once after a short pause and resets when speech resumes',()=>{
+  vi.useFakeTimers();const stop=vi.fn(),timer=createVoiceTimer(stop);
+  timer.arm();vi.advanceTimersByTime(1000);timer.clear();vi.advanceTimersByTime(2000);expect(stop).not.toHaveBeenCalled();
+  timer.arm();vi.advanceTimersByTime(voiceSilenceMs-1);expect(stop).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);expect(stop).toHaveBeenCalledTimes(1);vi.advanceTimersByTime(5000);expect(stop).toHaveBeenCalledTimes(1);
+ });
+ it('restarts the deadline after new recognition results',()=>{
+  vi.useFakeTimers();const stop=vi.fn(),timer=createVoiceTimer(stop);
+  timer.arm();vi.advanceTimersByTime(1000);timer.arm();vi.advanceTimersByTime(1000);expect(stop).not.toHaveBeenCalled();vi.advanceTimersByTime(800);expect(stop).toHaveBeenCalledTimes(1);
  });
 });
