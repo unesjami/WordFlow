@@ -12,7 +12,7 @@ import {recordActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
-import {upsertLiveTranslation,removeWordReference,setMemorizeItem} from './model';
+import {upsertLiveTranslation,removeHistoryReference,restoreHistoryEntry,clearHistory,historyItems,setMemorizeItem} from './model';
 import {LiveTranslator} from './LiveTranslator';
 import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
@@ -48,7 +48,9 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   return()=>{deletionScope.current++;deletionEffects.current.forEach(stop=>stop());deletionEffects.current.clear();};
  },[view,userId,reduceMotion]);
 
- const [undos,setUndos]=useState<{id:string;word:Word;index:number;expires:number}[]>([]);
+ const [undos,setUndos]=useState<{id:string;word:Word;index:number;retained:Word|null;expires:number}[]>([]);
+ const [confirmClear,setConfirmClear]=useState(false);
+ const [historyReset,setHistoryReset]=useState(0);
  const [undoNow,setUndoNow]=useState(()=>Date.now());
  const undoStackRef=useRef<HTMLDivElement>(null);
  const undoDustCleanup=useRef(new Set<()=>void>());
@@ -197,22 +199,23 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   // Start feedback immediately; only the durable mutations are serialized.
   const animation=dissolve().catch(()=>{clean();});
   try{
-   const index=await serializeLocal(async()=>{
-    if(generation.current!==current||deletionFailed.current)return -1;
+   const removalResult=await serializeLocal(async()=>{
+    if(generation.current!==current||deletionFailed.current)return null;
     const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');
-    const removal=removeWordReference(previous.words,word);if(!removal)return -1;
+    const removal=removeHistoryReference(previous.words,word);if(!removal)return null;
     const local=makeSnapshot(userId,removal.words,previous.revision,true);
     try{await storeLocal(local,previous.version);}catch(e){deletionFailed.current=true;throw e;}
-    if(generation.current!==current)return -1;
+    if(generation.current!==current)return null;
     snapshot.current=local;setSyncStatus('Pending sync');
-    return removal.index;
+    return removal;
    });
    await animation;
    if(generation.current!==current){clean();return;}
-   if(index<0){clean();return;}
-   setWords(items=>items?.filter(item=>item!==word)??null);
+   if(!removalResult){clean();return;}
+   const {index,retained}=removalResult;
+   setWords(items=>items?.flatMap(item=>item!==word?[item]:retained?[retained]:[])??null);
    const now=Date.now();setUndoNow(now);
-   setUndos(items=>[...items,{id:crypto.randomUUID(),word,index,expires:now+5000}]);
+   setUndos(items=>[...items,{id:crypto.randomUUID(),word,index,retained,expires:now+5000}]);
   }catch(e){
    await animation;clean();
    if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Save failed. Reload before retrying.');}
@@ -239,8 +242,13 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   if(ok)recordActivity(userId,'review',review.interval>0);
   return ok;
  }
- async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||Date.now()>=item.expires)return;const next=[...local.words];next.splice(Math.min(item.index,next.length),0,item.word);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
+ async function restoreEntry(id:string){const local=snapshot.current;const item=undos.find(entry=>entry.id===id);if(!item||!local||locked.current||blocked||Date.now()>=item.expires)return;const next=restoreHistoryEntry(local.words,item.word,item.index,item.retained);if(await persist(next,'Restored.'))setUndos(items=>items.filter(entry=>entry.id!==id));}
 
+ async function clearTranslationHistory(){
+  const local=snapshot.current;if(!local||locked.current||blocked)return;
+  setConfirmClear(false);stopSpeech();
+  if(await persist(clearHistory(local.words),'History cleared.')){setUndos([]);setHistoryReset(n=>n+1);}
+ }
  async function exportLocal(){
   const local=snapshot.current;if(!local||exportLock.current)return;
   exportLock.current=true;setExporting(true);setError('');
@@ -258,7 +266,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const studyWords=useMemo(()=>memorizeItems(words??[]),[words]);
  const reviewCount=useReviewCount(studyWords);
  const memorizeLabel=view!=='learn'&&reviewCount>0?'Memorize, '+reviewCount+' items ready for review':'Memorize';
- const entries=useMemo(()=>view==='vocabulary'?(words??[]).map(word=>{let rowKey=rowKeys.current.get(word);if(!rowKey){rowKey=crypto.randomUUID();rowKeys.current.set(word,rowKey);}return {word,rowKey,kind:word.example?entryKind(word):undefined};}).sort((a,b)=>b.word.timestamp-a.word.timestamp):[],[words,view]);
+ const entries=useMemo(()=>view==='vocabulary'?historyItems(words??[]).map(word=>{let rowKey=rowKeys.current.get(word);if(!rowKey){rowKey=crypto.randomUUID();rowKeys.current.set(word,rowKey);}return {word,rowKey,kind:word.example?entryKind(word):undefined};}).sort((a,b)=>b.word.timestamp-a.word.timestamp):[],[words,view]);
  const railRef=useRef<HTMLElement>(null);
  const indicatorRef=useRef<HTMLSpanElement>(null);
  const indicatorGeometry=useRef<{x:number;y:number;width:number;height:number;view:WorkspaceView}|null>(null);
@@ -290,10 +298,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const pageRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{pageRef.current?.scrollTo({top:0});},[view]);
  // Keep the collection subtree stable while typing or updating the undo countdown.
- const collectionList=useMemo(()=>view==='vocabulary'?(<div className="wf-library-scroll" tabIndex={0} role="region" aria-label="Vocabulary list">{words===null?(loadFailed?<div className="wf-empty"><button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}><RefreshCw size={16}/>Retry</button></div>:<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>): <><ul className="wf-entry-list">{entries.map(({word,rowKey,kind})=><li key={rowKey} className="wf-entry">
+ const collectionList=useMemo(()=>view==='vocabulary'?(<div className="wf-library-scroll" tabIndex={0} role="region" aria-label="Translation history">{words===null?(loadFailed?<div className="wf-empty"><button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}><RefreshCw size={16}/>Retry</button></div>:<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>): <><ul className="wf-entry-list">{entries.map(({word,rowKey,kind})=><li key={rowKey} className="wf-entry">
  <div className="wf-entry-text"><div className="wf-entry-line wf-entry-english" dir="ltr"><PronounceButton text={word.en} onError={setError} label={"Pronounce "+word.en}/><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':en']} aria-label={(copied[rowKey+':en']?"Copied English: ":"Copy English: ")+word.en} onClick={()=>void copy(word.en,rowKey+':en')}>{copied[rowKey+':en']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button><span dir="auto">{word.en}</span></div><div className="wf-entry-line wf-entry-persian" lang="fa" dir="ltr"><span dir="rtl">{word.fa}</span><button type="button" className="wf-entry-icon wf-entry-copy" data-copied={!!copied[rowKey+':fa']} aria-label={(copied[rowKey+':fa']?"Copied Persian: ":"Copy Persian: ")+word.fa} onClick={()=>void copy(word.fa,rowKey+':fa')}>{copied[rowKey+':fa']?<motion.span key="copied" initial={{opacity:0,scale:reduceMotion?1:.8}} animate={{opacity:1,scale:1}} transition={{duration:reduceMotion?0:.14}}><Check size={15}/></motion.span>:<Copy size={15}/>}</button></div>{word.example&&kind==='word'&&<p className="wf-entry-example" dir="auto">{word.example}</p>}</div>
  <div className="wf-entry-actions" role="group" aria-label={"Actions for "+word.en}><button type="button" className="wf-entry-icon wf-entry-memorize" style={isMemorizeItem(word)?{color:"var(--accent)"}:undefined} aria-pressed={isMemorizeItem(word)} title={isMemorizeItem(word)?"Remove from Memorize":"Add to Memorize"} aria-label={(isMemorizeItem(word)?"Remove from Memorize: ":"Add to Memorize: ")+word.en} disabled={blocked||busy||pendingDeletes.has(word)} onClick={()=>void toggleMemorize(word)}>{isMemorizeItem(word)?<Check size={17}/>:<Plus size={17}/>}</button><button type="button" className="wf-entry-icon wf-entry-delete" title="Delete" aria-label={"Delete: "+word.en} disabled={blocked||pendingDeletes.has(word)||(busy&&!pendingDeletes.size)} onClick={e=>void deleteEntry(word,e.currentTarget.closest("li"))}><Trash2 size={17}/></button></div>
- </li>)}</ul>{entries.length===0&&<p className="wf-empty wf-collection-empty">Translate a word or sentence to start.</p>}</>}</div>):null,[view,words,entries,loadFailed,copied,busy,blocked,reduceMotion,userId,pendingDeletes]);
+ </li>)}</ul>{entries.length===0&&<p className="wf-empty wf-collection-empty">Your translations appear here.</p>}</>}</div>):null,[view,words,entries,loadFailed,copied,busy,blocked,reduceMotion,userId,pendingDeletes]);
  return <div className="wf-workspace" data-sidebar-collapsed={collapsed&&!railHover} data-sidebar-pinned={ !collapsed }>
  <nav ref={railRef} aria-label="Learning views" className="wf-sidebar" id="wf-navigation" onPointerEnter={e=>{if(e.pointerType==='mouse'&&window.matchMedia('(hover:hover) and (min-width:761px)').matches)setRailHover(true);}} onPointerLeave={()=>setRailHover(false)} data-pointer-inside={railHover}><div className="wf-sidebar-top"><div className="wf-sidebar-brand"><img src="./icon.svg" alt="" width="34" height="34"/><span>WordFlow</span></div><button type="button" className="wf-sidebar-toggle" aria-label={collapsed?"Pin navigation":"Unpin navigation"} aria-pressed={!collapsed} aria-controls="wf-navigation" title={collapsed?"Pin navigation":"Unpin navigation"} onClick={e=>{setCollapsed(v=>!v);if(e.detail>0)e.currentTarget.blur();}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>{!collapsed&&<path d="M6 5h2v14H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none"/>}</svg></button></div>{nav.map(({id,label,Icon})=><button key={id} type="button" aria-label={id==='learn'?memorizeLabel:label} title={id==='learn'?memorizeLabel:label} aria-current={view===id?'page':undefined} onClick={()=>{if(view!==id){stopSpeech();setView(id);}}} className={"wf-nav-button"+(id==='settings'?' wf-nav-settings':'')}><Icon size={20}/><span className="wf-nav-label">{label}</span>{id==='learn'&&view!=='learn'&&reviewCount>0&&<span className="wf-memorize-count" aria-hidden="true">{reviewCount}</span>}</button>)}<span ref={indicatorRef} className="wf-nav-active wf-nav-slider" aria-hidden="true"/></nav>
  <nav className="wf-mobile-nav" aria-label="Main navigation">{nav.map(({id,label,Icon})=><button key={id} type="button" aria-label={id==='learn'?memorizeLabel:label} aria-current={view===id?'page':undefined} onClick={()=>{if(view!==id){stopSpeech();setView(id);}}}><span className="wf-mobile-nav-icon"><Icon size={23} strokeWidth={view===id?2.15:1.75}/>{id==='learn'&&view!=='learn'&&reviewCount>0&&<span className="wf-memorize-count" aria-hidden="true">{reviewCount}</span>}</span><span className="wf-mobile-nav-label">{label}</span></button>)}</nav>
@@ -319,8 +327,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={busy||cloudBusy} onClick={()=>void signOut()}>Sign out<LogOut size={16}/></button></div>
  </motion.section>
  </div>:<>
- <LiveTranslator key={userId} words={words??[]} canSave={words!==null&&!blocked&&!busy} onSave={saveLiveTranslation} onCopy={copy} copied={copied} onError={setError}/>
- <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading"><h3 id="wf-library-title">Vocabulary</h3></div>
+ <LiveTranslator key={userId} historyReset={historyReset} words={words??[]} canSave={words!==null&&!blocked&&!busy} onSave={saveLiveTranslation} onCopy={copy} copied={copied} onError={setError}/>
+ <section className="wf-panel wf-library-panel" aria-labelledby="wf-library-title" aria-busy={words===null&&!loadFailed}><div className="wf-library-heading wf-history-heading"><h3 id="wf-library-title">History</h3><button type="button" className="wf-history-clear" disabled={!entries.length||busy||blocked} onClick={()=>setConfirmClear(true)}><Trash2 size={15}/> Clear history</button></div>{confirmClear&&<div className="wf-history-confirm" role="group" aria-label="Confirm clear history"><span>Clear translations? Memorize items stay saved.</span><button type="button" className="wf-action" onClick={()=>setConfirmClear(false)}>Cancel</button><button type="button" className="wf-history-clear" disabled={busy||blocked} onClick={()=>void clearTranslationHistory()}>Clear</button></div>}
  {collectionList}
  </section></>}
  </motion.div></section>{undos.length>0&&<div key="undo-stack" ref={undoStackRef} className="wf-undo-stack" data-expanded={undoOpen} data-stacked={undos.length>1} onPointerEnter={e=>{if(e.pointerType==='mouse')setUndoHover(true);}} onPointerLeave={()=>setUndoHover(false)} onPointerDown={e=>{if(e.pointerType!=='mouse'&&undos.length>1&&!(e.target as HTMLElement).closest('button'))setUndoExpanded(value=>!value);}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))setUndoKeyboard(true);}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setUndoKeyboard(false);}} aria-label="Recently deleted items">

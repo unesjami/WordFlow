@@ -23,3 +23,22 @@ describe('live translation history',()=>{
   expect(next.words).toHaveLength(1);expect(next.word.memorize).toBe(true);expect(next.owned).toBe(false);
  });
 });
+
+import {clearHistory,historyItems,removeHistoryReference,restoreHistoryEntry} from './model';
+import {memorizeItems} from '../../domain';
+describe('separate translation history',()=>{
+ it('clears history without deleting enrolled words or review data',()=>{
+  const plain=saveWord([],'Pear','ناک')[0];const next=clearHistory([plain,...original]);
+  expect(historyItems(next)).toEqual([]);expect(memorizeItems(next)).toHaveLength(1);expect(next[0].review).toEqual(original[0].review);
+ });
+ it('removes and restores history visibility without duplicating learning records',()=>{
+  const removal=removeHistoryReference(original,original[0])!;
+  expect(historyItems(removal.words)).toEqual([]);expect(memorizeItems(removal.words)).toHaveLength(1);
+  const restored=restoreHistoryEntry(removal.words,original[0],removal.index,removal.retained);
+  expect(historyItems(restored)).toHaveLength(1);expect(restored).toHaveLength(1);
+ });
+ it('retranslating a hidden item restores its history and preserves review',()=>{
+  const hidden=clearHistory(original);const result=upsertLiveTranslation(hidden,'Apple','سیب',null);
+  expect(historyItems(result.words)).toHaveLength(1);expect(result.word.review).toEqual(original[0].review);
+ });
+});

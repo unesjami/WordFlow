@@ -17,13 +17,31 @@ export function upsertLiveTranslation(words:Word[],en:string,fa:string,previous:
  en=en.trim();fa=fa.trim();if(!en||!fa)throw Error('Both languages are required.');
  const existing=words.find(w=>w.en===en&&w.fa===fa);
  if(existing){
-  if(memorize&&!isMemorizeItem(existing)){const word={...existing,memorize:true};return {words:words.map(w=>w===existing?word:w),word,owned:false};}
+  if(existing.historyHidden||(memorize&&!isMemorizeItem(existing))){const word={...existing,historyHidden:false,memorize:memorize||isMemorizeItem(existing)};return {words:words.map(w=>w===existing?word:w),word,owned:false};}
   return {words,word:existing,owned:existing===previous&&!isMemorizeItem(existing)};
  }
- if(previous&&words.includes(previous)&&!isMemorizeItem(previous)&&!previous.review){
+ if(previous&&words.includes(previous)&&!previous.historyHidden&&!isMemorizeItem(previous)&&!previous.review){
   const word={...previous,en,fa,kind:classifyText(en),memorize};
   return {words:words.map(w=>w===previous?word:w),word,owned:!memorize};
  }
  const word:Word={en,fa,kept:false,memorize,timestamp:Date.now(),kind:classifyText(en)};
  return {words:[...words,word],word,owned:!memorize};
+}
+
+export function historyItems(words:readonly Word[]):Word[]{return words.filter(w=>!w.historyHidden);}
+export function clearHistory(words:Word[]):Word[]{return words.filter(w=>isMemorizeItem(w)||!!w.review).map(w=>w.historyHidden?w:{...w,historyHidden:true});}
+export function removeHistoryReference(words:Word[],word:Word){
+ const index=words.indexOf(word);if(index<0||word.historyHidden)return null;
+ const retained=isMemorizeItem(word)||word.review?{...word,historyHidden:true}:null;
+ return {index,retained,words:retained?words.map(w=>w===word?retained:w):removeWord(words,index)};
+}
+export function restoreHistoryEntry(words:Word[],word:Word,index:number,retained:Word|null){
+ if(retained){
+  const exact=words.indexOf(retained);
+  const matches=words.filter(w=>w.historyHidden&&w.timestamp===retained.timestamp&&w.en===retained.en&&w.fa===retained.fa);
+  const target=exact>=0?retained:matches.length===1?matches[0]:null;
+  if(target)return words.map(w=>w===target?{...w,historyHidden:false}:w);
+  return words;
+ }
+ const next=[...words];next.splice(Math.min(index,next.length),0,word);return next;
 }

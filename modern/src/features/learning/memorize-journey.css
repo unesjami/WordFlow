@@ -88,3 +88,15 @@
 @keyframes wf-memo-pop{from{opacity:.65;transform:scale(.86)}70%{opacity:1;transform:scale(1.055)}to{opacity:1;transform:scale(1)}}
 @keyframes wf-memo-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(9px) scale(.6)}20%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateX(var(--distance)) rotate(90deg) scale(.4)}}
 @media(prefers-reduced-motion:reduce){.wf-memo-map .wf-memo-node,.wf-memo-map .wf-memo-animated-card,.wf-memo-reveal,.wf-memo-feedback-chip,.wf-memo-reveal-feedback,.wf-memo-exercise-feedback,.wf-memo-question-enter,.wf-memo-celebration,.wf-memo-map .wf-memo-result-stats>div{animation:none!important;transition:none!important}.wf-memo-sparkles{display:none}.wf-memo-map .wf-memo-route li::after,.wf-memo-map .wf-memo-progress>span,.wf-memo-map .wf-memo-primary,.wf-memo-map .wf-memo-retry{transition:none!important}}
+
+.wf-memo-full-route{grid-template-columns:repeat(8,minmax(0,1fr))}
+.wf-memo-full-route li{font-size:10px;gap:4px;min-width:0}
+.wf-memo-full-route li[data-skipped=true] .wf-memo-node{opacity:.45}
+.wf-guided-stage{gap:8px;padding:12px 16px}
+.wf-guided-stage h2{font-size:20px;margin:0}
+.wf-guided-stage .wf-memo-exercise{padding:8px 0;border:0;display:grid;gap:8px}
+.wf-guided-stage .wf-memo-exercise>*{margin:0}
+.wf-guided-stage .wf-memo-exercise .grid{gap:6px}
+.wf-guided-stage .wf-memo-exercise .grid>button:not(.wf-memo-primary){min-height:38px;padding:8px}
+.wf-guided-hint{color:var(--muted);font-size:14px}
+@media(max-width:760px){.wf-memo-full-route li{font-size:9px}.wf-memo-full-route .wf-memo-node{width:28px;height:28px}.wf-memo-full-route .wf-memo-node svg{width:15px;height:15px}.wf-memo-full-route li:not(:last-child)::after{top:14px}.wf-guided-stage{padding:10px}}
