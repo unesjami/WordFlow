@@ -80,7 +80,7 @@ export function captureDust(row:HTMLElement,scroll:HTMLElement,budget=10000,fine
    const k=(y*width+x)*4;if(pixels[k+3]<40)continue;
    if(seen++%stride!==0)continue;
    const alpha=Math.round(pixels[k+3]/32)*32/255;
-   particles.push({x:x-xStart,y:y-yStart,vx:-38-Math.random()*130,vy:(Math.random()-.5)*88,delay:(x-xStart)/visibleWidth*.08+Math.random()*.045,life:.30+Math.random()*.30,size:.65+Math.random()*.35,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+Math.min(1,alpha)+')'});
+   particles.push({x:x-xStart,y:y-yStart,vx:(Math.random()-.5)*34,vy:-42-Math.random()*92,delay:(1-(y-yStart)/Math.max(1,visibleHeight))*.08+Math.random()*.045,life:.30+Math.random()*.30,size:.65+Math.random()*.35,color:'rgba('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+','+Math.min(1,alpha)+')'});
   }
   particles.sort((a,b)=>a.color<b.color?-1:a.color>b.color?1:0);
   return {left:box.left+xStart,top:box.top+yStart,width:visibleWidth,height:visibleHeight,particles,surface:false};

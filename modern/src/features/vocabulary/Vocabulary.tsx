@@ -235,7 +235,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
      }
     }catch{/* Fall back to a soft fade if a row cannot be captured. */}
     try{
-     const fade=row.animate([{opacity:1},{opacity:0,transform:'translate3d(-8px,0,0)'}],{duration,easing:'ease-out',fill:'forwards'});
+     const fade=row.animate([{opacity:1},{opacity:0,transform:'translate3d(0,-8px,0)'}],{duration,easing:'ease-out',fill:'forwards'});
      fallback.push(fade);
      void fade.finished.then(completeRow,completeRow);
     }catch{row.dataset.historyDissolved='true';completeRow();}
