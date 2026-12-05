@@ -1421,3 +1421,9 @@ body{min-width:0}
 .wf-live-pane[data-selected=true] textarea{caret-color:var(--accent)}
 .wf-live-pane{transition:background-color .15s ease}
 @media(prefers-reduced-motion:reduce){.wf-live-pane{transition:none}}
+
+/* Keep the finished wave concealed until the cleared list is committed. */
+.wf-library-panel .wf-entry-list[data-history-concealed=true]{visibility:hidden!important;pointer-events:none}
+.wf-library-panel .wf-entry-list[data-history-concealed=true] .wf-entry{visibility:hidden!important}
+/* History has only the Memorize action; reserve no empty delete column. */
+.wf-library-panel .wf-entry-actions{display:flex;min-width:0;gap:0;justify-content:flex-end;align-items:center}
