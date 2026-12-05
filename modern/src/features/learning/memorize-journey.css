@@ -8,3 +8,49 @@
 .wf-memorize .wf-memo-card{animation:wf-memo-enter .22s ease both}.wf-memo-result-progress{width:100%;max-width:400px}
 @keyframes wf-memo-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.wf-memorize .wf-memo-card{animation:none}.wf-memo-orbit-value{transition:none}}
+/* Viewport-sized learning route; only the current step has interactive content. */
+.wf-page.wf-memorize-page{padding-bottom:8px;scrollbar-gutter:auto}
+.wf-page.wf-memorize-page>.wf-memo-map{display:flex;flex-direction:column;gap:10px;width:100%;max-width:820px;margin:0 auto;padding:0 0 6px;min-width:0}
+.wf-memo-route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:0;padding:4px 0 8px;gap:0;flex:none}
+.wf-memo-route li{position:relative;display:grid;justify-items:center;gap:5px;font-size:11px;font-weight:750;color:var(--muted);isolation:isolate}
+.wf-memo-route li:not(:last-child)::after{content:"";position:absolute;top:20px;left:50%;width:100%;height:3px;background:var(--line);z-index:-1;border-radius:3px}
+.wf-memo-route li[data-complete=true]::after{background:var(--accent)}
+.wf-memo-node{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--muted);background:var(--surface);border:1px solid var(--line)}
+.wf-memo-route li[data-active=true]{color:var(--accent)}
+.wf-memo-route li[data-active=true] .wf-memo-node{color:#fff;background:var(--wf-primary-color);border-color:transparent;box-shadow:0 0 0 4px var(--soft)}
+.wf-memo-route li[data-complete=true] .wf-memo-node{background:var(--soft);color:var(--accent);border-color:transparent}
+.wf-memo-map .wf-memo-hero{padding:10px 16px;gap:12px;border-radius:15px;min-height:76px}
+.wf-memo-map .wf-memo-hero-content{gap:3px}
+.wf-memo-map .wf-memo-hero h2{font-size:clamp(19px,2.5vw,26px)}
+.wf-memo-map .wf-memo-hero p{font-size:12px}
+.wf-memo-map .wf-memo-orbit{width:65px}.wf-memo-map .wf-memo-orbit strong{font-size:14px}.wf-memo-map .wf-memo-orbit small{font-size:9px}
+.wf-memo-map .wf-memo-map-plan{display:grid;gap:6px;padding:10px 14px;border-radius:15px}
+.wf-memo-map .wf-memo-list-head{flex-wrap:nowrap;gap:5px}
+.wf-memo-map .wf-memo-list-head h3{font-size:15px}.wf-memo-map .wf-memo-list-head p{margin-top:2px}
+.wf-memo-filter{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--bg)}
+.wf-memo-filter button{min-height:32px;padding:5px 8px;font-weight:700;font-size:11px;color:var(--muted);border-radius:7px;white-space:nowrap}
+.wf-memo-filter button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px #00000012}
+.wf-memo-map .wf-memo-paged-list{margin:0}
+.wf-memo-map .wf-memo-paged-list li{height:50px;min-height:50px;gap:6px}
+.wf-memo-map .wf-memo-paged-list .wf-memo-item{padding:4px 0;gap:8px}
+.wf-memo-map .wf-memo-item-copy{gap:0}
+.wf-memo-map .wf-memo-item-copy>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf-memo-pagination,.wf-memo-pager{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.wf-memo-pager{justify-content:end;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.wf-memo-map .wf-memo-pagination button{min-height:32px;padding:3px 6px}
+.wf-memo-map-actions{position:relative;display:flex;align-items:center;gap:8px}
+.wf-memo-map-actions>.wf-memo-primary{flex:1;min-width:0}
+.wf-memo-map .wf-memo-options-toggle{width:44px;min-width:44px;padding:0}
+.wf-memo-options-pop{position:absolute;bottom:calc(100% + 8px);right:0;z-index:4;display:grid;gap:3px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002}
+.wf-memo-options-pop button{justify-content:space-between;white-space:nowrap}
+.wf-memo-map .wf-memo-session{gap:9px;padding:12px 16px}
+.wf-memo-map .wf-memo-card{min-height:100px;gap:6px;padding:10px 12px}
+.wf-memo-map .wf-memo-card strong{font-size:clamp(20px,3vw,30px)}
+.wf-memo-map .wf-memo-card p{font-size:clamp(16px,2.4vw,23px)}
+.wf-memo-map .wf-memo-answer{gap:7px}
+.wf-memo-map .wf-memo-instruction h2{font-size:20px}
+.wf-memo-map .wf-memo-result-icon{width:65px;height:65px;border-radius:18px}
+.wf-memo-map .wf-memo-result-stats>div{padding:10px}
+.wf-memo-map .wf-memo-session-top .wf-memo-text-button,.wf-memo-map .wf-memo-center{min-height:32px}
+@media(max-width:760px){.wf-signed-in .wf-page.wf-memorize-page{padding-bottom:6px}.wf-memo-map .wf-memo-map-plan,.wf-memo-map .wf-memo-session{padding:9px 11px}.wf-memo-map .wf-memo-route{padding-bottom:2px}.wf-memo-map .wf-memo-card .wf-pronounce{height:36px;min-height:36px}.wf-memo-map .wf-memo-primary,.wf-memo-map .wf-memo-retry{min-height:44px}.wf-memo-map .wf-memo-hero{min-height:68px;padding:8px 12px}}
+@media(max-height:580px){.wf-page.wf-memorize-page>.wf-memo-map{gap:5px}.wf-memo-map .wf-memo-route{padding:3px 0}.wf-memo-map .wf-memo-node{width:28px;height:28px}.wf-memo-map .wf-memo-route li:not(:last-child)::after{top:16px}.wf-memo-map .wf-memo-hero{min-height:55px}.wf-memo-map .wf-memo-orbit{width:52px}.wf-memo-map .wf-memo-card{min-height:84px}.wf-memo-map .wf-memo-hero p{display:none}}

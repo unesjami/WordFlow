@@ -18,6 +18,7 @@ import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
 const MemorizePanel=lazy(()=>import('../learning/MemorizePanel').then(module=>({default:module.MemorizePanel})));
 const Profile=lazy(()=>import('../profile/Profile').then(module=>({default:module.Profile})));
+const PasswordSettings=lazy(()=>import('../profile/PasswordSettings').then(module=>({default:module.PasswordSettings})));
 
 export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;user:User;theme:'system'|'light'|'dark';setTheme:(theme:'system'|'light'|'dark')=>void;signOut:()=>Promise<void>}){
  const reduceMotion=useReducedMotion();
@@ -315,7 +316,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <section className="wf-main" aria-labelledby="workspace-title">
  <div className="wf-toolbar"><div><h2 id="workspace-title">{view==='vocabulary'?<><span className="wf-desktop-workspace-title">Translate</span><span className="wf-mobile-workspace-title">Translate</span></>:nav.find(n=>n.id===view)?.label}</h2></div><img className="wf-mobile-brand" src="./icon.svg" alt="" width="32" height="32"/></div>
  <div className="wf-inline-feedback" aria-live="polite">{error&&<div role="alert" className="wf-inline-error"><span>{error}</span><button type="button" aria-label="Dismiss error" title="Dismiss" onClick={()=>setError('')}><X size={16}/></button></div>}</div>
- <motion.div ref={pageRef} key={view} className={"wf-page"+(view==="vocabulary"?" wf-vocabulary-page":"")} initial={{opacity:.92}} animate={{opacity:1}} transition={{duration:.15,ease:"easeOut"}}>
+ <motion.div ref={pageRef} key={view} className={"wf-page"+(view==="vocabulary"?" wf-vocabulary-page":view==="learn"?" wf-memorize-page":"")} initial={{opacity:.92}} animate={{opacity:1}} transition={{duration:.15,ease:"easeOut"}}>
  {words===null&&(view==='learn'||view==='profile')?<div className="wf-list-placeholder" role="status" aria-label="Loading vocabulary">{loadFailed?<button type="button" className="wf-action" onClick={()=>setReload(n=>n+1)}>Retry</button>:[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>:view==='learn'?<Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading Memorize">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}><MemorizePanel key={reload+':'+remoteEpoch} words={studyWords} readyCount={reviewCount} disabled={busy||blocked||translating} saveReview={saveMemorizeReview} onActivity={correct=>recordActivity(userId,'practice',correct)} onAdd={()=>{stopSpeech();setView('vocabulary');}} onError={setError}/></Suspense>: view==='profile'?<Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading profile">{[0,1,2].map(i=><div className="wf-placeholder-row" key={i} aria-hidden="true"><span/><span/><span/></div>)}</div>}><Profile user={user} words={studyWords}/></Suspense>:view==='settings'?<div className="wf-settings-grid">
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><Sun size={25}/></span><div><h3>App preferences</h3></div></header>
@@ -330,7 +331,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
- <div className="wf-setting-row"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Profile & security</strong></div><button type="button" className="wf-setting-action" onClick={()=>setView('profile')}>Manage<ChevronRight size={16}/></button></div>
+ <Suspense fallback={<div className="wf-setting-row" aria-busy="true"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Password & security</strong></div></div>}><PasswordSettings key={user.id} user={user}/></Suspense>
  <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={busy||translating||cloudBusy} onClick={()=>void signOut()}>Sign out<LogOut size={16}/></button></div>
  </motion.section>
  </div>:<>
