@@ -1489,3 +1489,51 @@ body{min-width:0}
 }
 @media(max-width:760px){.wf-signed-in .wf-settings-grid .wf-setting-status{min-width:0;width:auto;padding:0;max-width:100%}}
 @media(pointer:coarse) and (min-width:761px){.wf-settings-grid .wf-color-options .wf-color-option,.wf-settings-grid .wf-color-options .wf-color-option[aria-pressed=true]{width:44px;min-width:44px;height:44px;min-height:44px}}
+
+/* Translate: one reading hierarchy, one selected input, one contextual action. */
+.wf-vocabulary-page{--translate-space:16px;--translate-radius:16px;--translate-control:36px;--translate-text:clamp(18px,1.7vw,22px);gap:var(--translate-space)}
+.wf-main:has(.wf-vocabulary-page)>.wf-toolbar h2{font-size:24px;line-height:1.3;letter-spacing:-.025em}
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator,.wf-page.wf-vocabulary-page>.wf-panel.wf-library-panel{border-radius:var(--translate-radius)}
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{border-color:var(--line)!important}
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator[data-input-focused=true]{border-color:color-mix(in srgb,var(--accent) 65%,var(--line))!important;box-shadow:none}
+.wf-live-language-bar{min-height:52px;gap:8px;padding-inline:16px}
+.wf-live-language-bar>.wf-language-select{justify-self:stretch;min-width:0;min-height:36px;border:0;border-radius:8px;background:transparent;font-size:14px;line-height:1.4;font-weight:700;color:var(--muted);text-align:center;cursor:pointer}
+.wf-live-language-bar>.wf-language-select[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.wf-live-language-bar>.wf-language-select:hover{background:var(--soft)}
+.wf-live-pane{padding:16px 16px 10px;gap:8px;background:color-mix(in srgb,var(--soft) 60%,var(--surface))}
+.wf-live-pane[data-selected=true]{background:var(--surface)}
+.wf-page .wf-live-pane textarea,.wf-page .wf-live-text-wrap .wf-live-text-mirror{font-size:var(--translate-text);line-height:1.6;font-weight:500}
+.wf-page .wf-live-pane textarea::placeholder{color:var(--muted);opacity:1}
+.wf-live-actions{min-height:var(--translate-control);gap:8px}
+.wf-live-action-group{gap:2px}
+.wf-live-pane .wf-live-icon,.wf-live-pane .wf-pronounce{width:var(--translate-control);height:var(--translate-control);min-width:var(--translate-control);min-height:var(--translate-control);border-radius:8px}
+.wf-live-icon:hover:not(:disabled),.wf-live-pane .wf-pronounce:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
+.wf-live-counter{font-size:12px;line-height:1.4;font-weight:500}
+.wf-live-add{min-height:var(--translate-control);padding-inline:12px;gap:6px;font-size:13px;font-weight:700;border:1px solid transparent;border-radius:8px;background:var(--wf-primary-color,#146464);color:#fff}
+.wf-live-pane[data-selected=false] .wf-live-add:not(:disabled):hover,.wf-live-pane[data-selected=true] .wf-live-add:not(:disabled):hover{background:var(--wf-primary-hover,#105353);color:#fff}
+.wf-live-add[aria-pressed=true]{background:transparent;color:var(--accent);opacity:1}
+.wf-live-add:disabled:not([aria-pressed=true]){opacity:.7}
+.wf-live-language-bar>.wf-language-select:focus-visible,.wf-live-icon:focus-visible,.wf-live-add:focus-visible,.wf-live-text-action:focus-visible,.wf-history-clear:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wf-library-panel .wf-history-heading{min-height:40px;margin-bottom:4px}
+.wf-library-panel .wf-history-heading h3{font-size:16px;line-height:1.4;font-weight:700}
+.wf-history-clear{font-size:12px;font-weight:600;min-height:36px}
+.wf-library-panel .wf-entry{padding-block:10px;min-height:48px}
+.wf-library-panel .wf-entry-line>.wf-history-text{font-size:14px;font-weight:500;line-height:1.6;color:var(--ink)}
+.wf-library-panel .wf-entry-memorize{border-radius:8px}
+.wf-library-panel .wf-entry-memorize:hover:not(:disabled){background:var(--soft);color:var(--accent)}
+.wf-library-panel .wf-collection-empty{font-size:14px;line-height:1.6;padding:24px 12px;color:var(--muted)}
+@media(max-width:760px){
+ .wf-vocabulary-page{--translate-space:12px;--translate-control:44px;--translate-text:17px}
+ .wf-main:has(.wf-vocabulary-page)>.wf-toolbar h2{font-size:21px}
+ .wf-live-language-bar{padding-inline:8px;min-height:52px}
+ .wf-live-language-bar>.wf-language-select{min-height:44px}
+ .wf-live-pane{padding:12px 12px 8px;gap:4px}
+ .wf-live-actions{gap:4px;flex-wrap:wrap}
+ .wf-live-result-meta{flex:0 1 auto}
+ .wf-live-add{padding-inline:10px}
+ .wf-history-clear{min-height:44px}
+ .wf-library-panel .wf-entry{padding-block:8px}
+}
+@media(pointer:coarse){.wf-vocabulary-page{--translate-control:44px}.wf-library-panel{--entry-control:44px}}
+@media(prefers-reduced-motion:reduce){.wf-vocabulary-page .wf-live-add,.wf-vocabulary-page .wf-live-icon,.wf-vocabulary-page .wf-language-select{transition:none!important}}
+@media(forced-colors:active){.wf-live-language-bar>.wf-language-select[aria-pressed=true],.wf-live-add{border:1px solid ButtonText}.wf-live-language-bar>.wf-language-select:focus-visible,.wf-live-add:focus-visible{outline-color:Highlight}}
