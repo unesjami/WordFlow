@@ -402,7 +402,10 @@ body{min-width:0}
 .wf-library-panel .wf-entry-actions{display:grid;grid-template-columns:repeat(2,var(--entry-control));gap:var(--entry-gap);align-self:center}
 .wf-library-panel .wf-entry-delete{grid-column:2}
 .wf-library-panel .wf-entry-icon,.wf-library-panel .wf-entry-english>.wf-pronounce{width:var(--entry-control);height:var(--entry-control);min-width:var(--entry-control);min-height:var(--entry-control);border-radius:8px}
-.wf-library-panel .wf-entry-icon:focus-visible,.wf-library-panel .wf-pronounce:focus-visible{outline-offset:0}
+/* Keep focus indicators inside clipped rows; pointer interactions stay borderless. */
+.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus{outline:none;box-shadow:none}
+.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus-visible{outline:1px solid var(--accent);outline-offset:-2px;background:var(--soft)!important;color:var(--accent)}
+
 .wf-library-panel .wf-empty{padding:32px 8px;color:var(--muted);font-size:14px}
 @media(max-width:760px){
  .wf-translator .wf-translate-button{width:126px;min-width:126px}
@@ -1194,3 +1197,12 @@ body{min-width:0}
 @media(prefers-reduced-motion:reduce){.wf-memo-progress>span,.wf-memo-primary,.wf-memo-retry{transition:none}}
 
 .wf-memo-plan-footer{padding:12px 0;border-block:1px solid var(--line)}
+
+/* Consistent, compact vocabulary controls after adding the Memorize action. */
+.wf-library-panel .wf-entry-actions{display:flex;align-items:center;justify-content:flex-end;gap:0;min-width:0}
+.wf-library-panel .wf-entry-actions>.wf-entry-icon{flex:none}
+.wf-library-panel :is(.wf-entry-icon,.wf-entry-english>.wf-pronounce){border:0;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus:not(:focus-visible){outline:none;box-shadow:none}
+.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus-visible{outline:1px solid var(--accent);outline-offset:-2px;background:var(--soft)!important;color:var(--accent)}
+.wf-library-panel .wf-entry-delete:focus-visible{outline-color:var(--wf-danger);color:var(--wf-danger)}
+@media(forced-colors:active){.wf-library-panel :is(.wf-entry-icon,.wf-pronounce):focus-visible{outline:2px solid Highlight;outline-offset:-3px}}
