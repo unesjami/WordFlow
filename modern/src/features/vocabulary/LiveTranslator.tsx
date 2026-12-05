@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,Check,Copy,Plus,RefreshCw,Mic} from 'lucide-react';
 import type {Word} from '../../domain';
-import {isMemorizeItem} from '../../domain';
+import {isMemorizeItem,canMemorize} from '../../domain';
 import {TRANSLATION_LIMIT,savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
 import {PronounceButton} from '../learning/PronounceButton';
 import {stopSpeech} from '../../services/speech';
@@ -30,7 +30,8 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
  const key=valid?JSON.stringify([pair.en.trim(),pair.fa.trim()]):'';
  const existing=valid?words.find(w=>w.en===pair.en.trim()&&w.fa===pair.fa.trim()):undefined;
- const memorized=!!existing&&isMemorizeItem(existing);
+ const eligible=!!key&&canMemorize(pair.en,pair.fa);
+ const memorized=eligible&&!!existing&&isMemorizeItem(existing);
  const voice=useVoiceInput((language,transcript)=>{edit(language,transcript);});
  const latest=useRef({source,clean,result,composing});latest.current={source,clean,result,composing};
  const dictating=voice.listening!==null;
@@ -145,7 +146,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   focus(next);
  }
  async function save(memorize=false){
-  if(!key||!canSave||voice.listening||lock.current||(!memorize&&lastSaved.current===key))return;
+  if(!key||!canSave||voice.listening||lock.current||(memorize&&!eligible)||(!memorize&&lastSaved.current===key))return;
   const current=session.current;lock.current=true;setSaving(true);
   try{
    const saved=await saveRef.current(pair.en,pair.fa,draft.current,memorize);
@@ -180,7 +181,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
       {active?<span className="wf-live-counter">{text.length}/{TRANSLATION_LIMIT}</span>:<div className="wf-live-result-meta">
        {pending&&<span className="sr-only" role="status">Translation updating</span>}
        {status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={14}/> Retry</button></div>}
-       {key&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
+       {eligible&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized||!!voice.listening} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
       </div>}
      </div>
     </div>;

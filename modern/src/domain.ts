@@ -42,4 +42,32 @@ export function reviewAvailability(words:readonly Word[],now:number):{count:numb
 
 // Explicit opt-in overrides legacy study history; old reviewed or kept items remain available.
 export function isMemorizeItem(word:Word):boolean{return word.memorize??(word.kept||!!word.review);}
-export function memorizeItems(words:readonly Word[]):Word[]{return words.filter(isMemorizeItem);}
+// Memorize is for lexical entries, not sentence translation. Use the English
+// side so an equivalent Dari definition may naturally contain more words.
+// This is a conservative local heuristic, not a full grammatical parser.
+export function canMemorize(en:string,fa:string):boolean{
+ const clean=en.trim().normalize('NFKC').replace(/[’‘]/g,"'");
+ if(!clean||!fa.trim()||/[\r\n]/.test(clean)||/[?؟;؛]/.test(clean))return false;
+ const phrase=clean.replace(/[.!]+$/,'').trim();
+ if(!phrase||/[.!،,]/.test(phrase))return false;
+ const tokens=phrase.match(/[\p{L}\p{N}]+(?:['‌-][\p{L}\p{N}]+)*/gu)??[];
+ if(tokens.length<1||tokens.length>3||!tokens.some(t=>/\p{L}/u.test(t)))return false;
+ if(classifyText(clean)==='sentence')return false;
+ if(tokens.length===1)return true;
+ const lower=phrase.toLowerCase().replace(/\s+/g,' ');
+ // Common fixed lexical expressions, including phrasal verbs and compounds.
+ if(/^(?:look up|look after|look forward to|take off|take care of|give up|give in|put off|put up with|carry on|carry out|find out|come across|come up with|run into|run out of|turn on|turn off|turn down|break down|set up|pick up|get along with|make up|go on|in spite of|as well as|by the way|on behalf of|in front of|good morning|good evening|good night|thank you)$/.test(lower))return true;
+ // A subject pronoun followed by another token generally begins a clause;
+ // question words and commands with pronoun objects are not vocabulary.
+ if(/^(?:i|you|he|she|we|they|it|there|what|why|who|where|when|how)\s+\S/.test(lower))return false;
+ if(/^(?:i'm|you're|he's|she's|it's|we're|they're|i've|you've|we've|they've|i'll|you'll|he'll|she'll|we'll|they'll|i'd|you'd|he'd|she'd|we'd|they'd)\s/.test(lower))return false;
+ if(/^(?:please|don't|doesn't|didn't|can't|won't|let's)\s/.test(lower))return false;
+ if(/^(?:am|is|are|was|were|do|does|did|can|could|will|would|should|must|may|might)\s+(?:i|you|he|she|we|they|it|this|that|there)\b/.test(lower))return false;
+ if(/^(?:tell|give|show|help|call|ask|follow|trust|believe|leave|stop|do|read|write|open|close|take|bring|send|let|look at)\s+(?:me|you|him|her|us|them|it|this|that)\b/.test(lower))return false;
+ // Identify short noun-subject clauses without relying on punctuation.
+ // Avoid treating noun compounds and participial terms as sentences.
+ if(/^(?:(?:the|a|an|my|your|his|her|our|their)\s+)?[\p{L}]+\s+(?:sings?|flies|fly|barks?|meows?|eats?|drinks?|sleeps?|runs?|walks?|talks?|speaks?|works?|arrives?|leaves?|died|dies|happens?|rains?|shines?|smiles?|cries|laughs?|waits?|agrees?|disagrees?|understands?|remembers?|forgets?|likes?|loves?|wants?|needs?|knows?|thinks?|says?|goes|comes|went|came|saw|said|fell|falls|won|wins|lost|loses|exists?)$/u.test(lower))return false;
+ if(/^(?:\p{Lu}[\p{L}'-]*|(?:the|a|an|my|your|his|her|our|their)\s+[\p{L}'-]+)\s+(?:likes?|loves?|wants?|needs?|knows?|thinks?|says?|sees?|eats?|drinks?|reads?|writes?|studies|plays?|speaks?|learns?|helps?|visits?|calls?|makes?|takes?|bought|buys?|sold|sells?)\s+\S+$/u.test(phrase))return false;
+ return true;
+}
+export function memorizeItems(words:readonly Word[]):Word[]{return words.filter(word=>isMemorizeItem(word)&&canMemorize(word.en,word.fa));}
