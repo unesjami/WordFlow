@@ -1467,3 +1467,21 @@ body{min-width:0}
 /* Lightweight Undo restoration wave; no animation controllers on history rows. */
 @keyframes wf-history-restore{from{opacity:0;transform:translate3d(0,-12px,0)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.wf-entry[data-restoring=true]{animation:none!important}}
+
+/* Consistent settings controls: one shared visual width and height. */
+.wf-settings-grid .wf-setting-status{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:100%;min-height:0;width:auto;padding:0;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap}
+.wf-setting-status i{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.wf-settings-grid .wf-setting-status[data-state=synced]{color:var(--wf-success,#399b81)}
+.wf-settings-grid .wf-setting-status[data-state=conflict]{color:light-dark(#986315,#e7b768)}
+.wf-settings-grid .wf-setting-status[data-state=pending]{color:var(--muted)}
+@media(min-width:761px){
+ .wf-settings-grid{--settings-preference-width:174px}
+ .wf-settings-grid .wf-theme-compact,.wf-settings-grid .wf-color-row .wf-color-options,.wf-settings-grid .wf-setting-switch-frame{box-sizing:border-box;width:var(--settings-preference-width);height:var(--settings-control-height);min-height:var(--settings-control-height);padding:3px;display:flex;align-items:center;justify-content:space-between;gap:3px;border:1px solid var(--line);border-radius:var(--wf-radius-control);background:var(--surface);margin:0}
+ .wf-settings-grid .wf-theme-compact button{flex:1;min-width:0}
+ .wf-settings-grid .wf-color-row .wf-color-options{grid-column:auto;flex-wrap:nowrap}
+ .wf-settings-grid .wf-color-options .wf-color-option,.wf-settings-grid .wf-color-options .wf-color-option[aria-pressed=true]{flex:1;min-width:0;width:auto;height:30px;min-height:30px}
+ .wf-settings-grid .wf-color-row .wf-color-swatch{width:19px;height:19px;outline-offset:2px}
+ .wf-settings-grid .wf-setting-switch-frame{justify-content:flex-end;padding-inline:9px}
+ .wf-settings-grid .wf-setting-switch{flex:none}
+}
+@media(max-width:760px){.wf-settings-grid .wf-setting-switch-frame{display:flex;justify-content:flex-end;align-items:center}.wf-signed-in .wf-settings-grid .wf-setting-status{min-width:0;width:auto;padding:0;max-width:100%}}
