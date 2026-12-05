@@ -77,10 +77,10 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    if(id!==request)return;
    const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
    let player:HTMLAudioElement;
-   try{player=new Audio(url);}catch{playNext();return;}audio=player;
+   try{player=new Audio(url);player.muted=false;player.volume=1;player.preload='auto';}catch{playNext();return;}audio=player;
    const current=()=>id===request&&audio===player;
    let started=false;
-   const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;player.pause();player.removeAttribute('src');player.load();playNext();};
+   const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
    player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
    player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));

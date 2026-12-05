@@ -282,3 +282,26 @@ describe('Memorize pronunciation lifecycle',()=>{
   expect(spoken).toHaveLength(2);spoken[1].onstart?.();spoken[1].onend?.();expect(getSpeechState().phase).toBe('idle');
  });
 });
+
+describe('audible learning playback',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('uses full native speech volume for learning cards',()=>{
+  class Utterance{lang='';volume=0;constructor(public text:string){}}
+  const speak=vi.fn();
+  vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[],speak,cancel:vi.fn(),paused:false,speaking:false,pending:false}});
+  vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  speakEnglish('Learning',vi.fn(),'learn-card');
+  expect(speak.mock.calls[0][0]).toMatchObject({text:'Learning',volume:1});
+ });
+ it('unmutes recorded fallback and sets full volume before playback',async()=>{
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>[{phonetics:[{audio:'https://api.dictionaryapi.dev/media/pronunciations/en/audible.mp3'}]}]}));
+  const instances:Player[]=[];
+  class Player{muted=true;volume=0;preload='';onplaying:(()=>void)|null=null;onended:(()=>void)|null=null;onerror:(()=>void)|null=null;constructor(public src:string){instances.push(this);}play=vi.fn(async()=>{this.onplaying?.();});pause=vi.fn();removeAttribute=vi.fn();load=vi.fn();}
+  vi.stubGlobal('Audio',Player);
+  speakEnglish('audible',vi.fn(),'learn-recorded');
+  await vi.waitFor(()=>expect(instances).toHaveLength(1));
+  expect(instances[0].muted).toBe(false);expect(instances[0].volume).toBe(1);expect(instances[0].play).toHaveBeenCalledTimes(1);
+  expect(getSpeechState().phase).toBe('playing');instances[0].onended?.();expect(getSpeechState().phase).toBe('idle');
+ });
+});
