@@ -1435,3 +1435,9 @@ body{min-width:0}
 .wf-custom-tooltip{position:fixed;z-index:10000;pointer-events:none;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:7px;background:light-dark(#174b4d,#dcece9);color:light-dark(#fff,#173c39);font:inherit;font-size:12px;font-weight:500;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002;opacity:0;transition:opacity .14s ease;}
 .wf-custom-tooltip[data-visible=true]{opacity:1}
 @media(prefers-reduced-motion:reduce){.wf-custom-tooltip{transition:none}}
+
+/* Keep action hover visible on either selected translation pane. */
+.wf-live-pane[data-selected=true] .wf-live-add:not(:disabled):hover{background:var(--soft)}
+.wf-live-pane[data-selected=false] .wf-live-add:not(:disabled):hover{background:var(--surface)}
+.wf-live-add{transition:background-color .15s ease,color .15s ease}
+@media(prefers-reduced-motion:reduce){.wf-live-add{transition:none}}
