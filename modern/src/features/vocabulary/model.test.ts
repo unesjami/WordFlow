@@ -72,5 +72,14 @@ describe('bulk history undo',()=>{
   expect(timing[1].delay-timing[0].delay).toBeGreaterThan(timing[11].delay-timing[10].delay);
   expect(Math.max(...timing.map(t=>t.delay+t.duration))).toBeLessThanOrEqual(2000);
   expect(historySweep(0)).toEqual([]);
+  for(const count of [2,3,5,12,24]){
+   const wave=historySweep(count);
+   expect(wave[0].delay).toBe(0);
+   expect(Math.max(...wave.map(step=>step.delay+step.duration))).toBeLessThanOrEqual(2000);
+   for(let i=1;i<wave.length;i++){
+    expect(wave[i].delay).toBeGreaterThan(wave[i-1].delay);
+    expect(wave[i].delay).toBeLessThan(wave[i-1].delay+wave[i-1].duration);
+   }
+  }
  });
 });

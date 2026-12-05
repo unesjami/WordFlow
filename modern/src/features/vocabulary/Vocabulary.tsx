@@ -251,8 +251,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const current=generation.current,scroll=historyScrollRef.current;
   locked.current=true;setBusy(true);setError('');setHistoryClearing(true);
   let cancelMotion:()=>void=()=>{};
-  // Use compositor-only animations on a small set of visible rows.
-  // The IndexedDB write proceeds concurrently, without per-row mutations.
+  // Reuse the single-row pixel dissolution in an overlapping, top-to-bottom
+  // wave. Keep row geometry stable while the wave travels; delete in one write.
   const animation=new Promise<void>(resolve=>{
    if(reduceMotion||document.hidden||!scroll||!scroll.isConnected){resolve();return;}
    const bounds=scroll.getBoundingClientRect();
@@ -260,24 +260,50 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     const rect=row.getBoundingClientRect();return rect.bottom>bounds.top&&rect.top<bounds.bottom;
    }).slice(0,24);
    if(!rows.length){resolve();return;}
-   const animations:Animation[]=[];
-   let completed=false;
-   let timeout:ReturnType<typeof setTimeout>|undefined;
-   const finish=()=>{
-    if(completed)return;completed=true;clearTimeout(timeout);deletionEffects.current.delete(cancelMotion);resolve();
+   const timing=historySweep(rows.length);
+   const timers:ReturnType<typeof setTimeout>[]=[];
+   const effects:(()=>void)[]=[];
+   const fallback:Animation[]=[];
+   const budget=Math.min(10000,Math.floor(30000/rows.length));
+   let finished=false,cancelled=false,remaining=rows.length;
+   const finish=()=>{if(finished)return;finished=true;resolve();};
+   const completeRow=()=>{if(--remaining===0)finish();};
+   const stopIfHidden=()=>{if(document.hidden)cancelMotion();};
+   cancelMotion=()=>{
+    if(cancelled)return;cancelled=true;
+    timers.forEach(clearTimeout);effects.forEach(stop=>stop());fallback.forEach(a=>a.cancel());
+    rows.forEach(row=>{delete row.dataset.historyDissolved;row.removeAttribute('aria-hidden');});
+    document.removeEventListener('visibilitychange',stopIfHidden);
+    scroll.removeEventListener('scroll',cancelMotion);window.removeEventListener('resize',cancelMotion);
+    deletionEffects.current.delete(cancelMotion);finish();
    };
-   cancelMotion=()=>{animations.forEach(a=>a.cancel());finish();};
    deletionEffects.current.add(cancelMotion);
-   try{
-    const timing=historySweep(rows.length);
-    rows.forEach((row,i)=>animations.push(row.animate([
-     {opacity:1,transform:'translate3d(0,0,0) scale(1)',clipPath:'inset(0 0 0 0 round 0px)'},
-     {opacity:.65,transform:'translate3d(5px,-2px,0) scale(.99)',clipPath:'inset(0 0 0 0 round 0px)',offset:.32},
-     {opacity:0,transform:'translate3d(18px,-8px,0) scale(.975)',clipPath:'inset(0 0 100% 0 round 6px)'}
-    ],{...timing[i],easing:'cubic-bezier(.32,.05,.45,1)',fill:'forwards'})));
-    void Promise.allSettled(animations.map(a=>a.finished)).then(finish);
-    timeout=setTimeout(finish,2020);
-   }catch{cancelMotion();}
+   document.addEventListener('visibilitychange',stopIfHidden);
+   scroll.addEventListener('scroll',cancelMotion,{passive:true});
+   window.addEventListener('resize',cancelMotion,{passive:true});
+   function dissolve(row:HTMLElement,duration:number){
+    if(cancelled)return;
+    if(!row.isConnected||!scroll?.isConnected){completeRow();return;}
+    try{
+     const dust=captureDust(row,scroll,budget);
+     if(dust?.particles.length){
+      row.dataset.historyDissolved='true';row.setAttribute('aria-hidden','true');
+      effects.push(playDust(dust,scroll,60,completeRow,duration));
+      return;
+     }
+    }catch{/* Fall back to a soft fade if a row cannot be captured. */}
+    try{
+     const fade=row.animate([{opacity:1},{opacity:0,transform:'translate3d(-8px,0,0)'}],{duration,easing:'ease-out',fill:'forwards'});
+     fallback.push(fade);
+     void fade.finished.then(completeRow,completeRow);
+    }catch{row.dataset.historyDissolved='true';completeRow();}
+   }
+   rows.forEach((row,i)=>{
+    const {delay,duration}=timing[i];
+    if(delay===0)dissolve(row,duration);
+    else timers.push(setTimeout(()=>dissolve(row,duration),delay));
+   });
+   timers.push(setTimeout(finish,Math.max(...timing.map(t=>t.delay+t.duration))+25));
   });
   try{
    const saved=await serializeLocal(async()=>{

@@ -1389,3 +1389,7 @@ body{min-width:0}
  .wf-sidebar{background:Canvas;color:CanvasText;box-shadow:none}
  .wf-sidebar>.wf-nav-button:not([aria-current=page]){color:CanvasText}
 }
+
+/* The history wave uses the same dust renderer as individual deletion. Keep
+   each row in flow until the batch commits so the wave travels down the list. */
+.wf-library-scroll[data-clearing=true] .wf-entry[data-history-dissolved=true]{visibility:hidden;pointer-events:none;content-visibility:visible}

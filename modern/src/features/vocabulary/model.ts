@@ -76,17 +76,15 @@ export function restoreClearedHistory(words:Word[],entries:readonly ClearedHisto
  }
  return next;
 }
-// Accelerate between consecutive visible rows, with a two-second upper bound.
+// The next row starts while the preceding one is still dissolving.
+// A mild ease-in of the wave speed prevents separate starts or pauses.
 export function historySweep(count:number){
  const n=Math.max(0,Math.floor(count));
  if(!n)return [];
- const total=Math.min(2000,500+220*n);
- if(n===1)return [{delay:0,duration:Math.min(total,500)}];
- const lastDuration=220,span=total-lastDuration;
+ if(n===1)return [{delay:0,duration:760}];
+ const span=Math.min(1360,(n-1)*360);
  return Array.from({length:n},(_,i)=>{
-  const progress=i/(n-1);
-  const delay=Math.round(span*(1-(1-progress)**2));
-  const duration=Math.min(total-delay,Math.round(440-220*progress));
-  return {delay,duration};
+  const p=i/(n-1);
+  return {delay:Math.round(span*(1.3*p-.3*p*p)),duration:Math.round(760-120*p)};
  });
 }
