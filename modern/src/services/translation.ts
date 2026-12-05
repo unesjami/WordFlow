@@ -1,5 +1,14 @@
 import type {Word} from '../domain';
 export type Language='en'|'fa';
+export type TranslationResult={source:Language;text:string;value:string};
+// Retain the last successful output only for the same source language.
+// A visible previous translation is not a valid result for the current input.
+export function translationDisplay(result:TranslationResult|null,source:Language,text:string){
+ const clean=text.trim();
+ const visible=clean&&result?.source===source?result.value:'';
+ const current=visible&&result?.text===clean?visible:'';
+ return {visible,current};
+}
 export function detectLanguage(text:string):Language{return /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/.test(text)?'fa':'en';}
 const cleanText=(text:string)=>text.trim().replace(/\s+/g,' ');
 // Exact text only: case and punctuation may change the meaning. Reuse

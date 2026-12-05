@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,Check,Copy,Plus,X,LoaderCircle,RefreshCw} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem} from '../../domain';
-import {savedTranslation,translate,type Language} from '../../services/translation';
+import {savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
 import {PronounceButton} from '../learning/PronounceButton';
 type Pair={en:string;fa:string};
 type Saved={word:Word;owned:boolean};
@@ -11,7 +11,7 @@ const opposite=(language:Language):Language=>language==='en'?'fa':'en';
 export function LiveTranslator({words,canSave,onSave,onCopy,copied,onError}:Props){
  const [source,setSource]=useState<Language>('en');
  const [text,setText]=useState('');
- const [result,setResult]=useState<{source:Language;text:string;value:string}|null>(null);
+ const [result,setResult]=useState<TranslationResult|null>(null);
  const [status,setStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
  const [retry,setRetry]=useState(0);
  const [composing,setComposing]=useState(false);
@@ -21,7 +21,7 @@ export function LiveTranslator({words,canSave,onSave,onCopy,copied,onError}:Prop
  wordsRef.current=words;saveRef.current=onSave;
  const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
  const target=opposite(source),clean=text.trim();
- const valid=result?.source===source&&result.text===clean?result.value:'';
+ const {visible,current:valid}=translationDisplay(result,source,text);
  const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
  const key=valid?JSON.stringify([pair.en.trim(),pair.fa.trim()]):'';
  const existing=valid?words.find(w=>w.en===pair.en.trim()&&w.fa===pair.fa.trim()):undefined;
@@ -46,7 +46,8 @@ export function LiveTranslator({words,canSave,onSave,onCopy,copied,onError}:Prop
   if(language===source&&next.trim()===clean){setText(next);return;}
   revision.current++;
   if(!next.trim()){session.current++;draft.current=null;lastSaved.current='';}
-  setSource(language);setText(next);setResult(null);setStatus(next.trim()?'loading':'idle');
+  if(language!==source||!next.trim())setResult(null);
+  setSource(language);setText(next);setStatus(next.trim()?'loading':'idle');
  }
  function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
  function clear(){
@@ -78,17 +79,19 @@ export function LiveTranslator({words,canSave,onSave,onCopy,copied,onError}:Prop
   <div className="wf-live-language-bar"><span data-active={source==='en'}>English</span><button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch translation direction" onClick={swap}><ArrowLeftRight size={20}/></button><span lang="fa" data-active={source==='fa'}>فارسی <small>Persian</small></span></div>
   <div className="wf-live-panels">
    {(['en','fa'] as const).map(language=>{
-    const active=source===language,content=pair[language],name=language==='en'?'English':'Persian',copyKey='live:'+language;
+    const active=source===language,content=active?text:visible,name=language==='en'?'English':'Persian',copyKey='live:'+language;
     return <div className="wf-live-pane" key={language} data-source={active}>
      <textarea ref={language==='en'?englishRef:persianRef} lang={language} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن فارسی را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه فارسی')} value={content} onChange={e=>edit(language,e.target.value)} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/>
-     {!active&&status==='loading'&&<div className="wf-live-status" role="status"><LoaderCircle size={18} className="wf-pronounce-spinner"/> Translating…</div>}
-     {!active&&status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={15}/> Retry translation</button></div>}
      <div className="wf-live-actions">
       <div className="wf-live-action-group">{language==='en'&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
        {active&&text&&<button type="button" className="wf-live-icon" aria-label="Clear text" title="Clear text" onClick={clear}><X size={19}/></button>}
       </div>
-      {active?<span className="wf-live-counter">{text.length}/500</span>:key?<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>:null}
+      {active?<span className="wf-live-counter">{text.length}/500</span>:<div className="wf-live-result-meta">
+       {status==='loading'&&<span className="wf-live-status" role="status"><LoaderCircle size={14} className="wf-pronounce-spinner"/> Updating…</span>}
+       {status==='error'&&<div className="wf-live-status" role="status"><button type="button" className="wf-live-text-action" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={14}/> Retry</button></div>}
+       {key&&<button type="button" className="wf-live-add" disabled={!canSave||saving||memorized} onClick={()=>void save(true)} aria-label={memorized?'Added to Memorize':'Add to Memorize'}>{memorized?<Check size={17}/>:<Plus size={17}/>}<span>{memorized?'Added':'Memorize'}</span></button>}
+      </div>}
      </div>
     </div>;
    })}

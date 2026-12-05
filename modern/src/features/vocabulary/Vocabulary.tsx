@@ -28,7 +28,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [view,setView]=useState<WorkspaceView>(()=>readWorkspaceView(userId));
  useLayoutEffect(()=>{writeWorkspaceView(userId,view);},[userId,view]);
  const [railHover,setRailHover]=useState(false);
- const palettes=[{id:'teal',name:'Teal',color:'#146464'},{id:'blue',name:'Blue',color:'#2563eb'},{id:'violet',name:'Violet',color:'#7c3aed'},{id:'slate',name:'Slate',color:'#475569'},{id:'amber',name:'Amber',color:'#b77920'}] as const;
+ const palettes=[{id:'teal',name:'Teal',color:'#146464'},{id:'blue',name:'Blue',color:'#2563eb'},{id:'violet',name:'Violet',color:'#7c3aed'},{id:'slate',name:'Slate',color:'#475569'},{id:'amber',name:'Amber',color:'#925b10'}] as const;
  const [accent,setAccent]=useState(()=>{try{const saved=localStorage.getItem('wf-color-theme');return saved==='green'?'slate':saved==='rose'?'amber':palettes.some(p=>p.id===saved)?saved!:'teal';}catch{return 'teal';}});
  useEffect(()=>{const value=palettes.some(p=>p.id===accent)?accent:'teal';document.documentElement.dataset.accent=value;try{localStorage.setItem('wf-color-theme',value);}catch{}},[accent]);
  const [collapsed,setCollapsed]=useState(()=>{try{return localStorage.getItem('wf-sidebar-collapsed')==='1';}catch{return false;}});

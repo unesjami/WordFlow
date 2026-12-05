@@ -67,21 +67,21 @@
 .wf-memo-reveal{display:grid;justify-items:center;gap:6px;max-width:100%;animation:wf-memo-card-in .22s ease both}
 .wf-memo-recall-status{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 .wf-memo-feedback-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;color:var(--accent);background:var(--soft);font-size:11px;animation:wf-memo-pop .27s ease both}
-.wf-memo-feedback-chip[data-known=true]{color:light-dark(#166534,#86efac);background:color-mix(in srgb,#22c55e 14%,var(--surface))}
+.wf-memo-feedback-chip[data-known=true]{color:var(--accent);background:var(--soft)}
 .wf-memo-reveal-feedback,.wf-memo-exercise-feedback,.wf-memo-question-enter{animation:wf-memo-card-in .23s ease both}
-.wf-memo-reveal-feedback[data-match=true]>p,.wf-memo-exercise-feedback[data-correct=true]{color:light-dark(#166534,#86efac)}
+.wf-memo-reveal-feedback[data-match=true]>p,.wf-memo-exercise-feedback[data-correct=true]{color:var(--accent)}
 .wf-memo-map .wf-memo-primary,.wf-memo-map .wf-memo-retry{transition:transform .14s ease,background .18s ease}
 .wf-memo-map .wf-memo-primary:active:not(:disabled),.wf-memo-map .wf-memo-retry:active:not(:disabled){transform:scale(.97)}
 .wf-memo-celebration{position:relative;animation:wf-memo-pop .55s cubic-bezier(.15,.85,.3,1.35) both}
 .wf-memo-sparkles{position:absolute;inset:0;pointer-events:none}
 .wf-memo-sparkles i{position:absolute;left:calc(50% - 3px);top:calc(50% - 3px);width:6px;height:6px;border-radius:2px;background:var(--accent);opacity:0;animation:wf-memo-spark .8s .12s ease-out both;--angle:0deg;--distance:55px}
-.wf-memo-sparkles i:nth-child(2){--angle:45deg;background:#e4ac45}
+.wf-memo-sparkles i:nth-child(2){--angle:45deg;background:var(--wf-chart-practice)}
 .wf-memo-sparkles i:nth-child(3){--angle:90deg;--distance:49px}
-.wf-memo-sparkles i:nth-child(4){--angle:135deg;background:#e4ac45}
+.wf-memo-sparkles i:nth-child(4){--angle:135deg;background:var(--wf-chart-practice)}
 .wf-memo-sparkles i:nth-child(5){--angle:180deg}
-.wf-memo-sparkles i:nth-child(6){--angle:225deg;background:#e4ac45}
+.wf-memo-sparkles i:nth-child(6){--angle:225deg;background:var(--wf-chart-practice)}
 .wf-memo-sparkles i:nth-child(7){--angle:270deg;--distance:49px}
-.wf-memo-sparkles i:nth-child(8){--angle:315deg;background:#e4ac45}
+.wf-memo-sparkles i:nth-child(8){--angle:315deg;background:var(--wf-chart-practice)}
 .wf-memo-map .wf-memo-result-stats>div{animation:wf-memo-card-in .3s .12s both}
 .wf-memo-map .wf-memo-result-stats>div+div{animation-delay:.2s}
 @keyframes wf-memo-card-in{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
