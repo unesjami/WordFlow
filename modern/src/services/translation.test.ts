@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -42,5 +42,30 @@ describe('stable live translation display',()=>{
  });
  it('retains English output while editing Persian input',()=>{
   expect(translationDisplay({source:'fa',text:'سلام',value:'Hello'},'fa','سلام دوست من')).toEqual({visible:'Hello',current:''});
+ });
+});
+
+describe('multiline and Persian names',()=>{
+ afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+ it('preserves three lines and blank lines in both directions',async()=>{
+  const dictionary:Record<string,string>={'Hello':'سلام','How are you?':'چطور هستی؟','Goodbye':'خداحافظ','سلام':'Hello','خداحافظ':'Goodbye'};
+  const fetch=vi.fn(async(url:string)=>response([[[dictionary[new URL(url).searchParams.get('q')??'']]]]));vi.stubGlobal('fetch',fetch);
+  expect(await translate('Hello\nHow are you?\n\nGoodbye','en','fa')).toBe('سلام\nچطور هستی؟\n\nخداحافظ');
+  expect(await translate('سلام\r\nخداحافظ','fa','en')).toBe('Hello\nGoodbye');
+ });
+ it('does not reuse an old flattened translation for multiline input',()=>{
+  const old={en:'Hello Goodbye',fa:'سلام خداحافظ',timestamp:1,kept:false};
+  const broken={...old,en:'Hello\nGoodbye'};
+  expect(savedTranslation([old,broken],'Hello\nGoodbye','en')).toBeUndefined();
+ });
+ it('transliterates retained names without changing already translated names or acronyms',()=>{
+  expect(localizeNames('Hi my name is Unes Jami','سلام نام من Unes Jami است')).toBe('سلام نام من یونس جامی است');
+  expect(localizeNames('My name is John Smith','نام من جان اسمیت است')).toBe('نام من جان اسمیت است');
+  expect(localizeNames('I use HTML and API','من از HTML و API استفاده می‌کنم')).toBe('من از HTML و API استفاده می‌کنم');
+  expect(localizeNames('my name is john smith','نام من john smith است')).toBe('نام من جان اسمیت است');
+ });
+ it('localizes a name even if the saved provider result retained Latin text',()=>{
+  const words=[{en:'My name is Unes Jami',fa:'نام من Unes Jami است',timestamp:1,kept:false}];
+  expect(savedTranslation(words,words[0].en,'en')).toBe('نام من یونس جامی است');
  });
 });

@@ -1292,3 +1292,16 @@ body{min-width:0}
 .wf-voice-status{font-size:12px;padding:5px 12px;color:var(--accent);border-top:1px solid var(--line)}
 @keyframes wf-voice-pulse{50%{box-shadow:0 0 0 3px var(--soft)}}
 @media(prefers-reduced-motion:reduce){.wf-voice-input[data-listening=true]{animation:none}}
+
+/* Align Translate with the narrower, centered learning layout. */
+@media(min-width:761px){
+ .wf-page.wf-vocabulary-page{width:100%;max-width:1000px;margin-inline:auto;padding-inline:clamp(12px,2vw,24px);box-sizing:border-box}
+ .wf-main:has(.wf-vocabulary-page)>.wf-toolbar,.wf-main:has(.wf-vocabulary-page)>.wf-inline-feedback{width:100%;max-width:1000px;margin-inline:auto;padding-inline:clamp(12px,2vw,24px);box-sizing:border-box}
+ .wf-page.wf-vocabulary-page>.wf-panel{width:100%;min-width:0;box-sizing:border-box}
+ .wf-library-panel .wf-entry-text{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+ .wf-library-panel .wf-entry-line{align-items:start}
+}
+.wf-library-panel .wf-entry-line>.wf-history-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.65}
+.wf-library-panel .wf-entry-persian>.wf-history-text{text-align:right}
+.wf-library-panel .wf-entry-english>.wf-history-text{text-align:left}
+.wf-live-pane textarea{white-space:pre-wrap;overflow-wrap:anywhere}

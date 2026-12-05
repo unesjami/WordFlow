@@ -10,19 +10,79 @@ export function translationDisplay(result:TranslationResult|null,source:Language
  return {visible,current};
 }
 export function detectLanguage(text:string):Language{return /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/.test(text)?'fa':'en';}
-const cleanText=(text:string)=>text.trim().replace(/\s+/g,' ');
+const cleanText=(text:string)=>text.replace(/\r\n?/g,'\n').trim().split('\n').map(line=>line.trim().replace(/[^\S\n]+/g,' ')).join('\n');
+const linePattern=(text:string)=>cleanText(text).split('\n').map(line=>line?'1':'0').join('');
+// Preserve provider translations when a name is already written in Persian.
+// For Latin names left untranslated, use common spellings first and a
+// phonetic approximation only in an identifiable personal-name context.
+const knownNames:Record<string,string>={unes:'یونس',yunes:'یونس',younes:'یونس',yunus:'یونس',younus:'یونس',jami:'جامی',john:'جان',smith:'اسمیت',james:'جیمز',mary:'مری',sarah:'سارا',sara:'سارا',michael:'مایکل',david:'دیوید',ali:'علی',ahmad:'احمد',ahmed:'احمد',mohammad:'محمد',muhammad:'محمد',fatima:'فاطمه',fatemeh:'فاطمه',hassan:'حسن',hasan:'حسن',reza:'رضا',alex:'الکس',emma:'اما',jack:'جک',william:'ویلیام',robert:'رابرت',joseph:'جوزف',anna:'آنا',sophia:'سوفیا',daniel:'دنیل',olivia:'اولیویا'};
+const sounds:Record<string,string>={sh:'ش',ch:'چ',kh:'خ',gh:'غ',ph:'ف',th:'ت',zh:'ژ',oo:'و',ou:'و',ee:'ی',ea:'ی',ai:'ای',ay:'ای',a:'ا',b:'ب',c:'ک',d:'د',e:'ِ',f:'ف',g:'گ',h:'ه',i:'ی',j:'ج',k:'ک',l:'ل',m:'م',n:'ن',o:'و',p:'پ',q:'ق',r:'ر',s:'س',t:'ت',u:'و',v:'و',w:'و',x:'کس',y:'ی',z:'ز'};
+function phoneticName(name:string){
+ const lower=name.toLowerCase();
+ if(knownNames[lower])return knownNames[lower];
+ return (lower.match(/sh|ch|kh|gh|ph|th|zh|oo|ou|ee|ea|ai|ay|[a-z]/g)??[]).map((token,i)=>token==='a'&&i===0?'آ':token==='e'&&i===0?'ا':sounds[token]??token).join('').replace(/ِ/g,'');
+}
+export function localizeNames(source:string,translated:string):string{
+ const candidates=new Set<string>();
+ // Explicit introductions also cover names typed entirely in lowercase.
+ for(const match of source.matchAll(/\b(?:my name is|my name's|call me|i am called|this is)\s+([A-Za-z]+(?:[ \t]+[A-Za-z]+){0,2})/gi)){
+  for(const token of match[1].split(/\s+/)){
+   if(/^(?:and|or|but|from|with|in|at|is|am|are|the|a|an|i|you|he|she|we|they|my|your|today|here|fine|good|happy|not)$/i.test(token))break;
+   if(!/^[A-Z]{2,}$/.test(token))candidates.add(token);
+  }
+ }
+ // A known personal name can also be translated when entered by itself.
+ const isolated=source.trim().match(/^[A-Za-z]+(?:[ \t]+[A-Za-z]+){0,3}$/);
+ if(isolated&&isolated[0].split(/\s+/).every(token=>!!knownNames[token.toLowerCase()]))for(const token of isolated[0].split(/\s+/))candidates.add(token);
+ // Recognize common names anywhere when the provider has retained a
+ // title-cased name. Leave acronyms and technical identifiers unchanged.
+ for(const token of source.match(/[A-Z][a-z]+/g)??[])if(knownNames[token.toLowerCase()])candidates.add(token);
+ return translated.replace(/\b[A-Za-z]+\b/g,token=>{
+  const candidate=[...candidates].find(name=>name.toLowerCase()===token.toLowerCase());
+  return candidate?phoneticName(candidate):token;
+ });
+}
 // Exact text only: case and punctuation may change the meaning. Reuse
 // successful translations already in this account, never another account.
 export function savedTranslation(words:readonly Word[],text:string,source:Language):string|undefined{
  const query=cleanText(text);
  for(let i=words.length-1;i>=0;i--){
   const word=words[i],original=source==='en'?word.en:word.fa,result=source==='en'?word.fa:word.en;
-  if(cleanText(original)===query&&result.trim())return result;
+  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result))return source==='en'?localizeNames(query,result):result;
  }
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
  const clean=cleanText(text);
- if(!clean||clean.length>500||source===target)throw new Error('Enter 1–500 characters in the source language.');
+ if(!clean||text.trim().length>500||source===target)throw new Error('Enter 1–500 characters in the source language.');
+ if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+ const lines=clean.split('\n'),results=Array<string>(lines.length).fill('');
+ const controller=new AbortController(),abort=()=>controller.abort();
+ signal?.addEventListener('abort',abort,{once:true});
+ if(signal?.aborted)abort();
+ // Translate explicit lines independently. Parallel workers keep short
+ // multiline drafts fast while bounding the number of provider requests.
+ const unique=new Map<string,Promise<string>>();
+ let next=0;
+ async function worker(){
+  while(next<lines.length){
+   const index=next++,line=lines[index];if(!line)continue;
+   if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+   let pending=unique.get(line);
+   if(!pending){
+    pending=translateLine(line,source,target,controller.signal).then(value=>{
+     const single=value.replace(/\s*\n\s*/g,' ').trim();
+     return target==='fa'?localizeNames(line,single):single;
+    });
+    unique.set(line,pending);
+   }
+   results[index]=await pending;
+  }
+ }
+ try{await Promise.all(Array.from({length:Math.min(4,lines.length)},worker));return results.join('\n');}
+ catch(error){controller.abort();throw error;}
+ finally{signal?.removeEventListener('abort',abort);}
+}
+async function translateLine(clean:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  const q=encodeURIComponent(clean);
  const providers=[
