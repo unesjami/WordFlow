@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {ArrowLeftRight,Check,Copy,Plus,X,RefreshCw,Mic,Square} from 'lucide-react';
+import {ArrowLeftRight,Check,Copy,Plus,X,RefreshCw,Mic} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem} from '../../domain';
 import {savedTranslation,translate,translationDisplay,type Language,type TranslationResult} from '../../services/translation';
@@ -148,7 +148,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
      {animateDots&&<div className="wf-live-text-mirror" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-hidden="true">{content}<span className="wf-translation-dots"><i>.</i><i>.</i><i>.</i></span></div>}
      <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={name+' text'} aria-busy={!active&&status==='loading'} placeholder={active?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>setFocusedPane(language)} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={500} spellCheck={false}/></div>
      <div className="wf-live-actions">
-      <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language?<Square size={16}/>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
+      <div className="wf-live-action-group"><button type="button" className="wf-live-icon wf-voice-input" data-listening={voice.listening===language} aria-pressed={voice.listening===language} disabled={voice.listening===language&&voice.phase==='stopping'} aria-label={voice.listening===language?'Stop voice input':'Voice input in '+name} title={voice.supported?'Voice input in '+name:'Voice input not supported in this browser'} onClick={()=>{stopSpeech();voice.toggle(language);}}>{voice.listening===language&&voice.phase!=='stopping'?<span ref={voice.meterRef} className="wf-voice-meter" data-phase={voice.phase} aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</span>:<Mic size={18}/>}</button>{language==='en'&&!voice.listening&&content.trim()&&<PronounceButton text={content} label="Pronounce English" onError={onError}/>}
        {content.trim()&&<button type="button" className="wf-live-icon" aria-label={'Copy '+name} title={'Copy '+name} onClick={()=>void onCopy(content,copyKey)}>{copied[copyKey]?<Check size={18}/>:<Copy size={18}/>}</button>}
        {active&&text&&<button type="button" className="wf-live-icon" aria-label="Clear text" title="Clear text" onClick={clear}><X size={19}/></button>}
       </div>
@@ -161,6 +161,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     </div>;
    })}
   </div>
-  {voice.listening?<div className="wf-voice-strip" data-phase={voice.phase}><span className="wf-voice-wave" aria-hidden="true">{Array.from({length:11},(_,i)=><i key={i}/>)}</span><div className="wf-voice-copy"><strong role="status">{voice.phase==='starting'?'Starting microphone…':voice.phase==='stopping'?'Finishing…':voice.phase==='speaking'?'Transcribing…':'Listening…'}</strong><span>{voice.listening==='en'?'English':'Dari'} · Speak naturally</span></div><button type="button" className="wf-voice-stop" disabled={voice.phase==='stopping'} onClick={()=>voice.toggle(voice.listening!)} aria-label="Stop voice input"><Square size={13} fill="currentColor"/> Stop</button></div>:voice.error?<div className="wf-voice-status" role="status">{voice.error}</div>:null}
+  <span className="sr-only" role="status">{voice.listening?(voice.phase==='starting'?'Starting microphone':voice.phase==='stopping'?'Finishing voice input':'Listening'):''}</span>
+  {voice.error&&<div className="wf-voice-status" role="status">{voice.error}</div>}
  </section>;
 }

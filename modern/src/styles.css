@@ -1306,24 +1306,17 @@ body{min-width:0}
 .wf-library-panel .wf-entry-english>.wf-history-text{text-align:left}
 .wf-live-pane textarea{white-space:pre-wrap;overflow-wrap:anywhere}
 
-/* Live dictation: a compact animated listening strip, not an audio meter. */
-.wf-live-pane[data-voice=true]{box-shadow:inset 0 -2px 0 var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
-.wf-voice-strip{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;border-top:1px solid var(--line);background:var(--surface);color:var(--accent)}
-.wf-voice-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:34px;width:64px;flex:none}
-.wf-voice-wave i{display:block;width:3px;height:22px;border-radius:4px;background:var(--accent);transform:scaleY(.22);opacity:.8;animation:wf-dictation-wave 1s ease-in-out infinite;animation-delay:calc(var(--i,0)*-90ms)}
-.wf-voice-wave i:nth-child(2n){--i:2;height:30px}
-.wf-voice-wave i:nth-child(3n){--i:5;height:18px}
-.wf-voice-wave i:nth-child(5n){--i:7;height:32px}
-.wf-voice-strip[data-phase=speaking] .wf-voice-wave i{animation-duration:.65s;opacity:1}
-.wf-voice-strip[data-phase=starting] .wf-voice-wave i,.wf-voice-strip[data-phase=stopping] .wf-voice-wave i{animation:none;transform:scaleY(.25);opacity:.55}
-.wf-voice-copy{display:grid;gap:2px;flex:1;min-width:0}
-.wf-voice-copy strong{font-size:13px;font-weight:750;color:var(--ink)}
-.wf-voice-copy>span{font-size:11px;color:var(--muted)}
-.wf-voice-stop{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:750;padding:8px 12px;min-height:36px;flex:none}
-.wf-voice-stop:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
-@keyframes wf-dictation-wave{0%,100%{transform:scaleY(.24)}50%{transform:scaleY(.95)}}
-@media(max-width:760px){.wf-voice-strip{padding:6px 10px;gap:8px}.wf-voice-wave{width:53px;gap:2px}.wf-voice-stop{min-height:44px}}
-@media(prefers-reduced-motion:reduce){.wf-voice-wave i{animation:none!important;transform:scaleY(.65)}}
+/* Live microphone signal, occupying exactly the original microphone button. */
+.wf-voice-meter{display:flex;align-items:center;justify-content:center;gap:2px;width:24px;height:24px;flex:none;color:var(--accent)}
+.wf-voice-meter i{display:block;width:3px;height:19px;flex:none;border-radius:3px;background:currentColor;transform:scaleY(var(--voice-0,.18));transition:transform 70ms linear}
+.wf-voice-meter i:nth-child(2){transform:scaleY(var(--voice-1,.18))}
+.wf-voice-meter i:nth-child(3){transform:scaleY(var(--voice-2,.18))}
+.wf-voice-meter i:nth-child(4){transform:scaleY(var(--voice-3,.18))}
+.wf-voice-meter i:nth-child(5){transform:scaleY(var(--voice-4,.18))}
+.wf-voice-meter:not([data-phase=speaking]) i{transform:scaleY(.18)}
+.wf-live-icon.wf-voice-input[data-listening=true]{color:var(--accent);background:var(--soft);animation:none;box-shadow:none}
+.wf-voice-status{font-size:12px;padding:5px 12px;color:var(--accent);border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.wf-voice-meter i{transition:none;transform:scaleY(.45)!important}}
 
 /* Expand translation panes to content; only the page may scroll if needed. */
 .wf-page .wf-live-pane textarea{box-sizing:border-box;height:auto;min-height:clamp(82px,14vh,150px);max-height:none;overflow:hidden;flex:none;resize:none}

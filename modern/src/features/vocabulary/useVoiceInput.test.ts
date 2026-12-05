@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {recognitionText,configureRecognition,createVoiceTimer,voiceSilenceMs} from './useVoiceInput';
+import {recognitionText,configureRecognition,createVoiceTimer,voiceSilenceMs,recognitionWatchdogMs} from './useVoiceInput';
 const item=(transcript:string,isFinal=false)=>({0:{transcript},isFinal});
 describe('live speech input',()=>{
  it('shows interim words and replaces earlier partial text rather than appending duplicates',()=>{
@@ -27,5 +27,15 @@ describe('automatic silence detection',()=>{
  it('restarts the deadline after new recognition results',()=>{
   vi.useFakeTimers();const stop=vi.fn(),timer=createVoiceTimer(stop);
   timer.arm();vi.advanceTimersByTime(1000);timer.arm();vi.advanceTimersByTime(1000);expect(stop).not.toHaveBeenCalled();vi.advanceTimersByTime(800);expect(stop).toHaveBeenCalledTimes(1);
+ });
+});
+
+describe('speech recognition watchdog',()=>{
+ afterEach(()=>vi.useRealTimers());
+ it('does not let background noise keep a session open when no new words are recognized',()=>{
+  vi.useFakeTimers();const stop=vi.fn(),watchdog=createVoiceTimer(stop);
+  watchdog.arm(recognitionWatchdogMs);
+  vi.advanceTimersByTime(recognitionWatchdogMs);
+  expect(stop).toHaveBeenCalledTimes(1);
  });
 });
