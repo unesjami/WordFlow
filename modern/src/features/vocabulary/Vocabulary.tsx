@@ -2,7 +2,7 @@ import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'r
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react';
 import {flushSync} from 'react-dom';
 import {captureDust,captureUndoDust,playDust,createHistoryDustRenderer} from './dust';
-import {BookOpen,RefreshCw,Brain,UserRound,Download,Cloud,LoaderCircle,Trash2,Settings,Check,Plus,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
+import {BookOpen,RefreshCw,Brain,UserRound,Download,Upload,Cloud,LoaderCircle,Trash2,Settings,Check,Plus,ChevronLeft,ChevronRight,Copy,Sun,Moon,Monitor,LogOut,ShieldCheck,X,PanelLeft,Palette} from 'lucide-react';
 import type {CSSProperties} from 'react';
 import type {Word} from '../../domain';
 import {entryKind,isMemorizeItem,memorizeItems,canMemorize} from '../../domain';
@@ -63,6 +63,11 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  useEffect(()=>{if(undos.length<2)setUndoExpanded(false);if(!undos.length){setUndoHover(false);setUndoKeyboard(false);}},[undos.length]);
  const [busy,setBusy]=useState(false);
  const [exporting,setExporting]=useState(false);
+ const [importing,setImporting]=useState(false);
+ const importLock=useRef(false);
+ const importInput=useRef<HTMLInputElement>(null);
+ const [importMessage,setImportMessage]=useState('');
+ const [importFailed,setImportFailed]=useState(false);
  const exportLock=useRef(false);
  const [blocked,setBlocked]=useState(false);
  const [error,setError]=useState('');
@@ -357,6 +362,23 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    if(generation.current===current){locked.current=false;setBusy(false);setHistoryClearing(false);}
   }
  }
+ async function importLocal(file:File){
+  if(importLock.current||!snapshot.current||blocked||accountDeleteLock.current||signOutLock.current)return;
+  importLock.current=true;setImporting(true);setImportMessage('');setImportFailed(false);
+  const current=generation.current;
+  try{
+   if(!/\.xlsx$/i.test(file.name)||file.size>5*1024*1024)throw Error('Choose an .xlsx file smaller than 5 MB.');
+   const {parseVocabularyExcel,mergeImportedWords}=await import('../../services/importExcel');
+   const parsed=parseVocabularyExcel(new Uint8Array(await file.arrayBuffer()));
+   if(generation.current!==current||accountDeleteLock.current||signOutLock.current)return;
+   const local=snapshot.current;
+   if(!local||locked.current||blocked)throw Error('Data is busy. Try again.');
+   const result=mergeImportedWords(local.words,parsed.entries);
+   if(result.added&&!await persist(result.words,'Imported.',true))throw Error('Could not save imported vocabulary. Try again.');
+   if(generation.current===current)setImportMessage(result.added+' imported · '+(result.skipped+parsed.duplicates)+' duplicates skipped'+(parsed.invalid?' · '+parsed.invalid+' incomplete':''));
+  }catch(e){if(generation.current===current){setImportFailed(true);setImportMessage(e instanceof Error?e.message:'Could not import Excel.');}}
+  finally{importLock.current=false;setImporting(false);}
+ }
  async function exportLocal(){
   const local=snapshot.current;if(!local||exportLock.current)return;
   exportLock.current=true;setExporting(true);setError('');
@@ -429,6 +451,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <header className="wf-setting-head"><span className="wf-setting-mark"><BookOpen size={25}/></span><div><h3>Data & sync</h3></div></header>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"&&activityReady?"synced":"pending"} role="status" aria-label={syncStatus==="Synced"&&!activityReady?"Activity sync pending":syncStatus} title={syncStatus==="Synced"&&!activityReady?"Activity sync pending":syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Syncing":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?(activityReady?"Active":"Syncing"):syncStatus}</span></div>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null||exporting} aria-busy={exporting} onClick={()=>void exportLocal()}>{exporting?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Download size={16}/>} {exporting?'Exporting…':'Export Excel'}</button></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol"><Upload size={21}/></span><div className="wf-setting-copy"><strong>Import vocabulary</strong></div><input ref={importInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void importLocal(file);}}/><button type="button" className="wf-setting-action" disabled={words===null||blocked||importing||signingOut||deletingAccount} aria-busy={importing} onClick={()=>importInput.current?.click()}>{importing?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Upload size={16}/>} {importing?'Importing…':'Import Excel'}</button></div>
+ {importMessage&&<p role={importFailed?'alert':'status'} style={{fontSize:12,color:importFailed?'var(--wf-danger,#d15c57)':'var(--muted)',margin:'0 0 10px',overflowWrap:'anywhere'}}>{importMessage}</p>}
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
