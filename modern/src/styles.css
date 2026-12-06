@@ -1780,3 +1780,20 @@ body{min-width:0}
 @media(max-width:340px){.wf-profile-page .wf-profile-metric p{font-size:10px}.wf-profile-page .wf-profile-legend small{display:none}}
 /* If the keyboard, accessibility zoom or an unusually short viewport consumes
    the available space, allow natural overflow rather than clipping controls. */
+
+/* Center sync status on the same control-column axis as account and export buttons. */
+.wf-settings-grid .wf-setting-row:has(>.wf-setting-status),
+.wf-signed-in .wf-settings-grid .wf-setting-row:has(>.wf-setting-status){
+ grid-template-columns:var(--settings-icon-column) minmax(0,1fr) var(--settings-control-width);
+}
+.wf-settings-grid .wf-setting-row>.wf-setting-status,
+.wf-signed-in .wf-settings-grid .wf-setting-row>.wf-setting-status{
+ justify-self:center;
+ align-self:center;
+ width:max-content;
+ min-width:0;
+ max-width:100%;
+ box-sizing:border-box;
+ white-space:normal;
+ text-align:center;
+}
