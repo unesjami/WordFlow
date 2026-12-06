@@ -12,7 +12,7 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-/wordflow-logo-v2.svg
+/wordflow-logo-hd-v3.svg
   Cache-Control: public, max-age=31536000, immutable
 /manifest.webmanifest
   Cache-Control: no-cache
