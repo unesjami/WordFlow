@@ -1804,3 +1804,43 @@ body{min-width:0}
 .wf-delete-account-actions .wf-action{min-height:46px;justify-content:center;border:1px solid var(--line);border-radius:10px}
 .wf-account-dialog .wf-delete-account-confirm{background:#b4232d;color:#fff;border:1px solid #b4232d}
 .wf-account-dialog .wf-delete-account-confirm:disabled{opacity:.45;cursor:not-allowed}
+
+/* Read-only sync badges and outline-only hover for settings actions. */
+.wf-settings-grid .wf-setting-row>.wf-setting-status,
+.wf-signed-in .wf-settings-grid .wf-setting-row>.wf-setting-status{
+ background:light-dark(#e9edf0,#343e43);
+ color:light-dark(#46545b,#e0e7eb);
+ border-color:transparent;
+ cursor:default;
+ box-shadow:none;
+}
+.wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=synced],
+.wf-signed-in .wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=synced]{
+ background:#19734f;
+ color:#fff;
+ border-color:transparent;
+}
+.wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=conflict],
+.wf-signed-in .wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=conflict]{
+ background:light-dark(#f9e7bf,#634719);
+ color:light-dark(#714500,#ffedc7);
+ border-color:transparent;
+}
+.wf-page .wf-settings-grid .wf-setting-action{
+ transition:border-color .18s ease;
+}
+@media(hover:hover){
+ .wf-page .wf-settings-grid .wf-setting-action:hover:not(:disabled){
+  background:transparent;
+  color:var(--ink);
+  border-color:var(--accent);
+ }
+ .wf-page .wf-settings-grid .wf-setting-action.wf-setting-danger:hover:not(:disabled){
+  background:transparent;
+  color:var(--wf-danger,#d15c57);
+  border-color:var(--wf-danger,#d15c57);
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .wf-page .wf-settings-grid .wf-setting-action{transition:none}
+}
