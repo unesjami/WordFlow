@@ -52,6 +52,7 @@ export function DeleteAccountDialog({email,busy,error,onClose,onConfirm}:{email:
  const matches=!!email&&typed.trim().toLowerCase()===email.trim().toLowerCase();
  return <AccountDialog title="Delete account" description="Your account, saved vocabulary and learning progress will be permanently deleted. This cannot be undone." icon={<Trash2 size={23}/>} busy={busy} onClose={onClose}>
  <form className="wf-delete-account-form" noValidate onSubmit={e=>{e.preventDefault();if(matches&&!busy)void onConfirm(typed);}}>
+ <p className="text-sm" style={{margin:0,lineHeight:1.6,color:"var(--muted)"}}>Type your account email exactly as shown below to confirm deletion:<strong dir="ltr" style={{display:"block",marginTop:6,color:"var(--ink)",overflowWrap:"anywhere",userSelect:"text"}}>{email||"Email unavailable. Sign in again."}</strong></p>
  <label className="wf-account-field">Confirm your email address<input type="email" value={typed} onChange={e=>setTyped(e.target.value)} placeholder="Enter your full email address" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" disabled={busy} required autoFocus/></label>
  {error&&<p className="wf-account-feedback wf-setting-danger" role="alert"><AlertCircle size={16}/><span>{error}</span></p>}
  <div className="wf-delete-account-actions"><button type="button" className="wf-action" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="wf-primary wf-delete-account-confirm" disabled={!matches||busy}>{busy?'Deleting…':'Delete account'}</button></div>
