@@ -1595,3 +1595,13 @@ body{min-width:0}
  .wf-live-panels>.wf-live-pane{order:1;border-inline-start:0;border-block-start:1px solid var(--line)}
  .wf-live-panels>.wf-live-pane[data-selected=true]{order:0;border-block-start:0;border-top:0}
 }
+
+/* Touch controls must not retain a simulated mouse-hover highlight after tapping. */
+@media (hover:none), (pointer:coarse){
+ .wf-live-translator :is(.wf-live-icon,.wf-pronounce):hover:not(:disabled){background:transparent;box-shadow:none}
+ .wf-live-language-bar>.wf-language-select:hover{background:transparent}
+ .wf-live-language-bar>.wf-language-select[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+ .wf-live-translator :is(.wf-live-icon,.wf-pronounce,.wf-language-select),.wf-library-panel :is(.wf-entry-icon,.wf-pronounce){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+ .wf-live-translator :is(.wf-live-icon,.wf-pronounce,.wf-language-select):focus:not(:focus-visible){outline:none;box-shadow:none}
+ .wf-live-translator :is(.wf-live-icon,.wf-pronounce):active{color:var(--accent)}
+}
