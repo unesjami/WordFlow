@@ -9,7 +9,7 @@ import {entryKind,isMemorizeItem,memorizeItems,canMemorize} from '../../domain';
 import {useReviewCount} from '../learning/useReviewCount';
 import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../services/navigation';
 import type {User} from '@supabase/supabase-js';
-import {recordActivity} from '../profile/analytics';
+import {recordActivity,syncActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
@@ -76,6 +76,22 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [reload,setReload]=useState(0);
 
  useEffect(()=>()=>stopSpeech(),[]);
+ useEffect(()=>{
+  let active=true,running=false,pending=true,lastRead=0;
+  async function refreshActivity(){
+   if(!active||running||!navigator.onLine||document.hidden||(!pending&&Date.now()-lastRead<10000))return;
+   running=true;pending=false;
+   try{if(await syncActivity(userId))lastRead=Date.now();else pending=true;}
+   catch{pending=true;}finally{running=false;}
+  }
+  const changed=()=>{pending=true;void refreshActivity();};
+  const focus=()=>{if(!document.hidden){lastRead=0;void refreshActivity();}};
+  const timer=window.setInterval(refreshActivity,3000);
+  window.addEventListener('wf-activity-change',changed);window.addEventListener('online',focus);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
+  void refreshActivity();
+  return()=>{active=false;window.clearInterval(timer);window.removeEventListener('wf-activity-change',changed);window.removeEventListener('online',focus);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
+ },[userId]);
+
 
  useEffect(()=>{
    const current=++generation.current;
