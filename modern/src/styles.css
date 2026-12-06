@@ -1718,3 +1718,9 @@ body{min-width:0}
 .wf-account-feedback{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5;margin:0}
 .wf-account-feedback svg{flex:none;margin-top:2px}
 .wf-account-feedback span{min-width:0;overflow-wrap:anywhere}
+
+/* Reserve identical feedback space before and after authentication responses. */
+.wf-auth-form .wf-auth-feedback,.wf-auth-form .wf-auth-feedback:empty,.wf-auth-form:has(.wf-verification-form) .wf-auth-feedback,.wf-auth-form:has(.wf-verification-form) .wf-auth-feedback:empty{box-sizing:border-box;height:48px;min-height:48px;max-height:48px;overflow-y:auto;overflow-x:hidden;contain:layout;scrollbar-width:thin}
+.wf-auth-feedback .wf-auth-error{display:flex;align-items:flex-start;gap:7px;margin:0;padding:0;background:transparent;border:0;font-size:12px;line-height:1.5;color:light-dark(#a22929,#ffb0aa);overflow-wrap:anywhere}
+.wf-auth-error svg{flex:none;margin-top:2px}
+.wf-auth-feedback>p{margin:0}
