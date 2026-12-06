@@ -1556,3 +1556,30 @@ body{min-width:0}
  .wf-signed-in .wf-settings-grid .wf-theme-compact{width:min(100%,230px)}
  .wf-signed-in .wf-settings-grid .wf-color-row .wf-color-options{width:min(100%,230px);justify-self:end}
 }
+
+/* Shared account dialog design system: compact, accessible, single-action. */
+.wf-account-dialog{width:min(400px,calc(100% - 32px));border-radius:20px;box-shadow:0 24px 80px #0004;max-height:calc(100dvh - 32px)}
+.wf-account-dialog::backdrop{background:rgba(5,15,17,.58);backdrop-filter:blur(4px)}
+.wf-account-dialog-body{padding:26px;gap:20px}
+.wf-account-dialog-head{align-items:flex-start;gap:12px}
+.wf-account-dialog-heading{display:grid;gap:7px;min-width:0;flex:1}
+.wf-account-dialog-head h2{font-size:22px;line-height:1.3;letter-spacing:-.025em;font-weight:700}
+.wf-account-dialog-heading p{font-size:13px;line-height:1.55;color:var(--muted);margin:0}
+.wf-account-dialog-head .wf-icon{display:grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;margin-block-start:-4px;margin-inline-end:-5px;border-radius:9px;color:var(--muted)}
+.wf-settings-security .wf-account-dialog form{display:grid;gap:18px}
+.wf-account-dialog .wf-account-field{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600;line-height:1.4;color:var(--ink);margin:0}
+.wf-account-field small{font-size:12px;font-weight:400;color:var(--muted);line-height:1.45}
+.wf-account-dialog input{min-height:46px;padding:11px 12px;font-family:inherit;font-size:14px;font-weight:400;line-height:1.5;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+.wf-account-dialog input::placeholder{color:var(--muted);opacity:1}
+.wf-account-dialog input:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
+.wf-account-password{position:relative;min-width:0}
+.wf-account-password input{padding-inline-end:48px}
+.wf-account-eye{position:absolute;inset-inline-end:3px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted)}
+.wf-account-eye:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.wf-account-dialog .wf-primary{display:flex;align-items:center;justify-content:center;min-height:46px;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:650;line-height:1.4;white-space:normal;margin:0}
+.wf-account-note{display:flex;align-items:flex-start;gap:9px;color:var(--muted);font-size:12px;line-height:1.55;margin:0}
+.wf-account-note svg{flex:none;margin-top:1px}
+.wf-account-dialog p[role=alert],.wf-account-dialog p[role=status]{margin:0;padding:0!important;font-size:13px;line-height:1.55}
+.wf-account-dialog button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:480px){.wf-account-dialog-body{padding:20px;gap:18px}.wf-account-dialog-head h2{font-size:20px}.wf-account-dialog input{font-size:16px;min-height:48px}.wf-account-eye{width:44px;height:44px}.wf-account-password input{padding-inline-end:52px}.wf-account-dialog-head .wf-icon{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.wf-account-dialog[open]{animation:none}.wf-account-dialog button{transition:none}}
