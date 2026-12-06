@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './services/supabase';
 import { motion, MotionConfig, AnimatePresence } from 'motion/react';
-import { Eye, EyeOff, RefreshCw, ArrowLeft, AlertCircle, Languages, Bookmark, Brain } from 'lucide-react';
+import { Eye, EyeOff, RefreshCw, ArrowLeft, AlertCircle, Languages, Bookmark, Brain, Pause, Play, Check, ArrowRight } from 'lucide-react';
+import './features/auth/auth-preview.css';
 import { OtpInput } from './features/auth/OtpInput';
 import { Vocabulary } from './features/vocabulary/Vocabulary';
 
@@ -81,18 +82,65 @@ function useMobileKeyboard(){
   return()=>{cancelAnimationFrame(frame);viewport?.removeEventListener('resize',schedule);viewport?.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('orientationchange',rotate);document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);mobile.removeEventListener('change',schedule);root.removeAttribute('data-wf-keyboard');root.style.removeProperty('--wf-visible-height');root.style.removeProperty('--wf-visible-top');};
  },[]);
 }
+const demoExamples = [
+ { english: 'A little progress every day.', dari: 'هر روز اندکی پیشرفت.', word: 'Progress', meaning: 'پیشرفت' },
+ { english: 'Learning opens new doors.', dari: 'یادگیری درهای تازه‌ای را باز می‌کند.', word: 'Learning', meaning: 'یادگیری' },
+];
+const demoLength=132;
+function demoText(value:string,tick:number,from:number,to:number){
+ const letters=Array.from(value);
+ return letters.slice(0,Math.floor(letters.length*Math.max(0,Math.min(1,(tick-from)/(to-from))))).join('');
+}
 function AuthPreview(){
- return <div className="wf-auth-preview" aria-label="How WordFlow works">
-  <div className="wf-auth-example">
-   <div><small>English</small><strong>One word at a time.</strong></div>
-   <div><small>Dari</small><strong lang="fa-AF" dir="rtl">هر بار یک واژه.</strong></div>
+ const [frame,setFrame]=useState(0);
+ const [paused,setPaused]=useState(false);
+ const [reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [visible,setVisible]=useState(()=>!document.hidden);
+ useEffect(()=>{
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const updateMotion=()=>setReduced(media.matches);
+  const updateVisibility=()=>setVisible(!document.hidden);
+  media.addEventListener('change',updateMotion);
+  document.addEventListener('visibilitychange',updateVisibility);
+  return ()=>{media.removeEventListener('change',updateMotion);document.removeEventListener('visibilitychange',updateVisibility);};
+ },[]);
+ useEffect(()=>{
+  if(paused||reduced||!visible)return;
+  const timer=window.setInterval(()=>setFrame(n=>(n+1)%(demoLength*demoExamples.length)),85);
+  return ()=>window.clearInterval(timer);
+ },[paused,reduced,visible]);
+ const example=demoExamples[Math.floor(frame/demoLength)];
+ const tick=reduced?110:frame%demoLength;
+ const stage=tick<70?0:tick<84?1:2;
+ const saved=tick>=70, flipped=tick>=98;
+ const running=!paused&&!reduced&&visible;
+ return <section className="wf-auth-preview wf-live-demo" aria-label="WordFlow product preview" data-running={running} data-saved={saved} data-flipped={flipped}>
+  <div className="wf-demo-header">
+   <div className="wf-demo-caption"><span className="wf-demo-indicator" aria-hidden="true"/><span>See WordFlow in action</span></div>
+   {!reduced&&<button className="wf-demo-pause" type="button" onClick={()=>setPaused(p=>!p)} aria-label={paused?'Play product demonstration':'Pause product demonstration'}>{paused?<Play size={14} aria-hidden="true"/>:<Pause size={14} aria-hidden="true"/>}</button>}
   </div>
-  <ol className="wf-auth-roadmap" aria-label="Learning roadmap">
-   <li><Languages size={20} aria-hidden="true"/><span>Translate</span></li>
-   <li><Bookmark size={20} aria-hidden="true"/><span>Save</span></li>
-   <li><Brain size={20} aria-hidden="true"/><span>Practice</span></li>
+  <p className="wf-demo-sr">Example: Translate an English sentence into Dari, save a word, and practice its meaning with a flashcard. This is a demonstration, not an editable translator.</p>
+  <div className="wf-demo-window" aria-hidden="true">
+   <div className="wf-demo-window-head"><span><Languages size={17}/> Translate</span><span>EN <ArrowRight size={13}/> FA</span></div>
+   <div className="wf-demo-translation">
+    <div className="wf-demo-language"><small>English</small><div className="wf-demo-text" data-typing={tick<30}>{demoText(example.english,tick,0,30)}{tick<30&&<i/>}</div></div>
+    <div className="wf-demo-language"><small>Dari</small><div className="wf-demo-text" lang="fa-AF" dir="rtl" data-typing={tick>=36&&tick<62}>{demoText(example.dari,tick,36,62)}{tick>=36&&tick<62&&<i/>}</div></div>
+   </div>
+   <div className="wf-demo-save" data-active={saved}><span><Bookmark size={16} fill={saved?'currentColor':'none'}/>{saved?'Saved to vocabulary':'Save a new word'}</span>{saved?<Check size={16}/>:<span className="wf-demo-save-placeholder"/>}</div>
+   <div className="wf-demo-practice">
+    <div className="wf-demo-practice-label"><Brain size={18}/><span>Practice your vocabulary</span></div>
+    <div className="wf-demo-flashcard" data-active={stage===2}>
+     <div className="wf-demo-flip">
+      <div className="wf-demo-face"><small>English</small><strong>{example.word}</strong></div>
+      <div className="wf-demo-face wf-demo-back"><small>Dari · Meaning</small><strong lang="fa-AF" dir="rtl">{example.meaning}</strong></div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <ol className="wf-auth-roadmap wf-demo-roadmap" aria-label="Learning roadmap">
+   {[{label:'Translate',Icon:Languages},{label:'Save',Icon:Bookmark},{label:'Practice',Icon:Brain}].map(({label,Icon},i)=><li key={label} data-active={stage===i} data-complete={stage>i}><span className="wf-demo-step-icon">{stage>i?<Check size={18} aria-hidden="true"/>:<Icon size={18} aria-hidden="true"/>}</span><span>{label}</span></li>)}
   </ol>
- </div>;
+ </section>;
 }
 
 export function App() {
@@ -150,6 +198,6 @@ export function App() {
   return <MotionConfig reducedMotion="user"><main className={ready&&!session?"wf-auth-shell":ready&&session?"wf-shell wf-signed-in":"wf-shell"}>
 
     {session&&error&&<p role="alert" className="wf-error wf-session-error">{error}</p>}
-    <AnimatePresence mode="wait" initial={false}>{!ready?<div key="loading" className="wf-startup" role="status" aria-label="Loading WordFlow">{startupError?<div className="wf-startup-retry"><strong>Connection taking too long.</strong><p className="text-sm">Your saved data has not been changed.</p><button className="wf-primary px-4" onClick={()=>{setStartupError(false);setStartupAttempt(n=>n+1);}}>Retry</button><button className="wf-action" onClick={()=>window.location.reload()}>Reload page</button></div>:<><aside className="wf-startup-rail" aria-hidden="true"><i/><i/><i/><i/></aside><div className="wf-startup-content" aria-hidden="true"><i/><i/><div className="wf-startup-list">{[0,1,2,3,4,5].map(n=><i key={n}/>)}</div></div></>}</div>:!session?<motion.section key="auth" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:.2}} className="wf-auth-body"><section className="wf-auth-story"><div className="wf-auth-brand"><img src="./wordflow-logo-hd-v3.svg" alt="" width="88" height="88"/><span>WordFlow</span></div><div className="wf-auth-story-content"><h2>Make every<br/>word <span>count.</span></h2><AuthPreview/></div></section><section className="wf-auth-main"><div className="wf-auth-form"><div className="wf-auth-brand wf-auth-mobile-brand"><img src="./wordflow-logo-hd-v3.svg" alt="" width="64" height="64"/><span>WordFlow</span></div>{!verifying&&<div className="wf-auth-mobile-preview"><AuthPreview/></div>}<h1>{verifying?'Verify your email.':signup?'Create your account.':'Welcome back.'}</h1><div className="wf-auth-toggle" data-mode={signup?'signup':'login'} role="group" aria-label="Account access">{[false,true].map(mode=><button key={String(mode)} type="button" disabled={busy||googleBusy||resendBusy} aria-pressed={signup===mode} onClick={()=>switchMode(mode)}>{mode?'Sign up':'Sign in'}</button>)}</div><button type="button" disabled={busy||googleBusy||resendBusy} className="wf-google" onClick={googleSignIn}><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.43h11.02a9.42 9.42 0 0 1-4.09 6.19v5.14h6.63c3.88-3.57 6.05-8.82 6.05-14.84z"/><path fill="#34A853" d="M24 44c5.51 0 10.13-1.82 13.51-4.93l-6.63-5.14c-1.82 1.22-4.15 1.95-6.88 1.95-5.33 0-9.85-3.6-11.47-8.44H5.69v5.29A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.53 27.44A12 12 0 0 1 12 24c0-1.2.19-2.36.53-3.44v-5.29H5.69a20 20 0 0 0 0 17.46z"/><path fill="#EA4335" d="M24 12.12c3.01 0 5.7 1.04 7.83 3.08l5.87-5.87C34.12 5.99 29.51 4 24 4A20 20 0 0 0 5.69 15.27l6.84 5.29C14.15 15.72 18.67 12.12 24 12.12z"/></svg><span>{googleBusy?(signup?'Signing up…':'Signing in…'):'Continue with Google'}</span></button><div className="wf-auth-divider">or</div>{verifying?<form onSubmit={verifyCode} className="wf-email-form wf-verification-form" ><p className="text-sm break-all">Enter the 6-digit code from your email.</p><OtpInput value={otp} onChange={v=>{setOtp(v);setError('');}} disabled={busy||resendBusy||googleBusy} error={!!error}/><button className="wf-email-submit" aria-busy={busy} disabled={busy||resendBusy||googleBusy||otp.length!==6}>{busy?'Verifying…':'Verify email'}</button><div className="wf-auth-links"><button type="button" disabled={busy||resendBusy||googleBusy} onClick={()=>switchMode(signup)}><ArrowLeft size={14}/>Change email</button><button className="wf-resend-code" type="button" aria-busy={resendBusy} disabled={busy||googleBusy||resendBusy||seconds>0} onClick={()=>void resendConfirmation()}><RefreshCw size={14}/>{resendBusy?'Sending…':seconds>0?'Resend in '+seconds+'s':'Resend code'}</button></div></form>:<form noValidate onSubmit={signIn} className="wf-email-form" onInput={e=>{if(e.target instanceof HTMLInputElement)clearFieldError(e.target);}} onAnimationEnd={e=>{if(e.animationName==="wf-field-shake")e.target instanceof Element&&e.target.classList.remove("wf-field-shake");}}><label>Email<input id="wf-email" name="email" type="email" autoComplete="email" value={email} onChange={e=>{setEmail(e.target.value);setPendingEmail('');setOtp('');setError('');setNotice('');}} disabled={busy||resendBusy||googleBusy} required/></label><div className="grid gap-1"><label htmlFor="wf-password">Password</label><div className="wf-auth-password"><input id="wf-password" name="password" type={showPassword?'text':'password'} autoComplete={signup?'new-password':'current-password'} minLength={signup?12:undefined} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-controls="wf-password" onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></div><button className="wf-email-submit" aria-busy={busy} disabled={busy||googleBusy}>{busy?(signup?'Creating account…':'Signing in…'):(signup?'Sign up':'Sign in')}</button></form>}<div className="wf-auth-feedback" aria-live="polite" aria-atomic="true">{error?<p className="wf-auth-error"><AlertCircle size={15} aria-hidden="true"/><span>{error}</span></p>:notice?<p className="text-sm">{notice}</p>:null}</div></div></section></motion.section>:<div className="wf-app-body" key={session.user.id}><Vocabulary userId={session.user.id} user={session.user} theme={theme} setTheme={setTheme} signOut={async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setError("Could not sign out.");}}/></div>}</AnimatePresence>
+    <AnimatePresence mode="wait" initial={false}>{!ready?<div key="loading" className="wf-startup" role="status" aria-label="Loading WordFlow">{startupError?<div className="wf-startup-retry"><strong>Connection taking too long.</strong><p className="text-sm">Your saved data has not been changed.</p><button className="wf-primary px-4" onClick={()=>{setStartupError(false);setStartupAttempt(n=>n+1);}}>Retry</button><button className="wf-action" onClick={()=>window.location.reload()}>Reload page</button></div>:<><aside className="wf-startup-rail" aria-hidden="true"><i/><i/><i/><i/></aside><div className="wf-startup-content" aria-hidden="true"><i/><i/><div className="wf-startup-list">{[0,1,2,3,4,5].map(n=><i key={n}/>)}</div></div></>}</div>:!session?<motion.section key="auth" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:.2}} className="wf-auth-body"><section className="wf-auth-story" data-verifying={verifying}><div className="wf-auth-brand"><img src="./wordflow-logo-hd-v3.svg" alt="" width="88" height="88"/><span>WordFlow</span></div><div className="wf-auth-story-content"><div className="wf-demo-intro"><h2>Make every word <span>count.</span></h2><p>Translate, save and remember new words.</p></div>{!verifying&&<AuthPreview/>}</div></section><section className="wf-auth-main"><div className="wf-auth-form"><h1>{verifying?'Verify your email.':signup?'Create your account.':'Welcome back.'}</h1><div className="wf-auth-toggle" data-mode={signup?'signup':'login'} role="group" aria-label="Account access">{[false,true].map(mode=><button key={String(mode)} type="button" disabled={busy||googleBusy||resendBusy} aria-pressed={signup===mode} onClick={()=>switchMode(mode)}>{mode?'Sign up':'Sign in'}</button>)}</div><button type="button" disabled={busy||googleBusy||resendBusy} className="wf-google" onClick={googleSignIn}><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.43h11.02a9.42 9.42 0 0 1-4.09 6.19v5.14h6.63c3.88-3.57 6.05-8.82 6.05-14.84z"/><path fill="#34A853" d="M24 44c5.51 0 10.13-1.82 13.51-4.93l-6.63-5.14c-1.82 1.22-4.15 1.95-6.88 1.95-5.33 0-9.85-3.6-11.47-8.44H5.69v5.29A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.53 27.44A12 12 0 0 1 12 24c0-1.2.19-2.36.53-3.44v-5.29H5.69a20 20 0 0 0 0 17.46z"/><path fill="#EA4335" d="M24 12.12c3.01 0 5.7 1.04 7.83 3.08l5.87-5.87C34.12 5.99 29.51 4 24 4A20 20 0 0 0 5.69 15.27l6.84 5.29C14.15 15.72 18.67 12.12 24 12.12z"/></svg><span>{googleBusy?(signup?'Signing up…':'Signing in…'):'Continue with Google'}</span></button><div className="wf-auth-divider">or</div>{verifying?<form onSubmit={verifyCode} className="wf-email-form wf-verification-form" ><p className="text-sm break-all">Enter the 6-digit code from your email.</p><OtpInput value={otp} onChange={v=>{setOtp(v);setError('');}} disabled={busy||resendBusy||googleBusy} error={!!error}/><button className="wf-email-submit" aria-busy={busy} disabled={busy||resendBusy||googleBusy||otp.length!==6}>{busy?'Verifying…':'Verify email'}</button><div className="wf-auth-links"><button type="button" disabled={busy||resendBusy||googleBusy} onClick={()=>switchMode(signup)}><ArrowLeft size={14}/>Change email</button><button className="wf-resend-code" type="button" aria-busy={resendBusy} disabled={busy||googleBusy||resendBusy||seconds>0} onClick={()=>void resendConfirmation()}><RefreshCw size={14}/>{resendBusy?'Sending…':seconds>0?'Resend in '+seconds+'s':'Resend code'}</button></div></form>:<form noValidate onSubmit={signIn} className="wf-email-form" onInput={e=>{if(e.target instanceof HTMLInputElement)clearFieldError(e.target);}} onAnimationEnd={e=>{if(e.animationName==="wf-field-shake")e.target instanceof Element&&e.target.classList.remove("wf-field-shake");}}><label>Email<input id="wf-email" name="email" type="email" autoComplete="email" value={email} onChange={e=>{setEmail(e.target.value);setPendingEmail('');setOtp('');setError('');setNotice('');}} disabled={busy||resendBusy||googleBusy} required/></label><div className="grid gap-1"><label htmlFor="wf-password">Password</label><div className="wf-auth-password"><input id="wf-password" name="password" type={showPassword?'text':'password'} autoComplete={signup?'new-password':'current-password'} minLength={signup?12:undefined} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-controls="wf-password" onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></div><button className="wf-email-submit" aria-busy={busy} disabled={busy||googleBusy}>{busy?(signup?'Creating account…':'Signing in…'):(signup?'Sign up':'Sign in')}</button></form>}<div className="wf-auth-feedback" aria-live="polite" aria-atomic="true">{error?<p className="wf-auth-error"><AlertCircle size={15} aria-hidden="true"/><span>{error}</span></p>:notice?<p className="text-sm">{notice}</p>:null}</div></div></section></motion.section>:<div className="wf-app-body" key={session.user.id}><Vocabulary userId={session.user.id} user={session.user} theme={theme} setTheme={setTheme} signOut={async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error)setError("Could not sign out.");}}/></div>}</AnimatePresence>
   </main></MotionConfig>;
 }
