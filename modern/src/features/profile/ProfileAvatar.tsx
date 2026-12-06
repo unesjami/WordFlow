@@ -18,7 +18,7 @@ async function preparePhoto(file:File):Promise<string>{
   return canvas.toDataURL('image/jpeg',.82);
  }finally{URL.revokeObjectURL(url);}
 }
-export function ProfileAvatar({userId,initials,editing,accountPhoto}:{userId:string;initials:string;editing:boolean;accountPhoto:string}){
+export function ProfileAvatar({userId,editing,accountPhoto}:{userId:string;initials?:string;editing:boolean;accountPhoto:string}){
  const [photo,setPhoto]=useState(()=>readPhoto(userId));
  const [brokenPhoto,setBrokenPhoto]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
@@ -69,7 +69,7 @@ export function ProfileAvatar({userId,initials,editing,accountPhoto}:{userId:str
   finally{lock.current=false;setBusy(false);}
  }
  const displayPhoto=photo&&photo!==brokenPhoto?photo:accountPhoto!==brokenPhoto?accountPhoto:'';
- const content=displayPhoto?<img key={displayPhoto} src={displayPhoto} alt="Profile photo" referrerPolicy="no-referrer" onError={()=>setBrokenPhoto(displayPhoto)}/>:<span aria-hidden="true">{initials}</span>;
+ const content=displayPhoto?<img key={displayPhoto} src={displayPhoto} alt="Profile photo" referrerPolicy="no-referrer" onError={()=>setBrokenPhoto(displayPhoto)}/>:<svg role="img" aria-label="Default profile avatar" viewBox="0 0 48 48" width="62%" height="62%" fill="currentColor"><circle cx="24" cy="15" r="9"/><path d="M6 43v-4a18 18 0 0 1 36 0v4a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z"/></svg>;
  return <div className="wf-avatar-editor" data-editing={editing}>
   <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" hidden onChange={e=>void choose(e)}/>
   {editing?<button type="button" className="wf-profile-avatar wf-avatar-picker" disabled={busy} aria-label={displayPhoto?'Change profile photo':'Add profile photo'} onClick={()=>input.current?.click()}>
