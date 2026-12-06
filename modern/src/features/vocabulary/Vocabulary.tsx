@@ -200,7 +200,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   const update=upsertLiveTranslation(local.words,en,fa,previous,memorize);
   if(update.words===local.words)return {word:update.word,owned:update.owned};
   if(previous&&update.owned){const key=rowKeys.current.get(previous);if(key)rowKeys.current.set(update.word,key);}
-  return await persist(update.words,'Translation saved.')?{word:update.word,owned:update.owned}:null;
+  return await persist(update.words,'Translation saved.',true)?{word:update.word,owned:update.owned}:null;
  }
  async function toggleMemorize(word:Word){const local=snapshot.current;if(!local||locked.current||blocked||!local.words.includes(word)||!canMemorize(word.en,word.fa))return;const next=setMemorizeItem(local.words,word,!isMemorizeItem(word));const replacement=next[local.words.indexOf(word)];const key=rowKeys.current.get(word);if(key&&replacement)rowKeys.current.set(replacement,key);await persist(next,'Memorize updated.',true);}
  async function saveMemorizeReview(word:Word,review:Review){
