@@ -1,3 +1,4 @@
+import { translate } from './services/translation';
 import { useEffect, useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -94,52 +95,58 @@ function demoText(value:string,tick:number,from:number,to:number){
 function AuthPreview(){
  const [frame,setFrame]=useState(0);
  const [paused,setPaused]=useState(false);
+ const [guest,setGuest]=useState(false);
+ const [source,setSource]=useState<'en'|'fa'>('en');
+ const [input,setInput]=useState('');
+ const [result,setResult]=useState('');
+ const [status,setStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
+ const [savedPair,setSavedPair]=useState<{en:string;fa:string}|null>(null);
+ const [flipped,setFlipped]=useState(false);
  const [reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  const [visible,setVisible]=useState(()=>!document.hidden);
+ const request=useRef<AbortController|null>(null);
  useEffect(()=>{
   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const updateMotion=()=>setReduced(media.matches);
-  const updateVisibility=()=>setVisible(!document.hidden);
-  media.addEventListener('change',updateMotion);
-  document.addEventListener('visibilitychange',updateVisibility);
-  return ()=>{media.removeEventListener('change',updateMotion);document.removeEventListener('visibilitychange',updateVisibility);};
+  const update=()=>setReduced(media.matches), visibility=()=>setVisible(!document.hidden);
+  media.addEventListener('change',update);document.addEventListener('visibilitychange',visibility);
+  return()=>{media.removeEventListener('change',update);document.removeEventListener('visibilitychange',visibility);request.current?.abort();};
  },[]);
  useEffect(()=>{
-  if(paused||reduced||!visible)return;
+  if(paused||guest||reduced||!visible)return;
   const timer=window.setInterval(()=>setFrame(n=>(n+1)%(demoLength*demoExamples.length)),85);
-  return ()=>window.clearInterval(timer);
- },[paused,reduced,visible]);
+  return()=>window.clearInterval(timer);
+ },[paused,guest,reduced,visible]);
  const example=demoExamples[Math.floor(frame/demoLength)];
  const tick=reduced?110:frame%demoLength;
- const stage=tick<70?0:tick<84?1:2;
- const saved=tick>=70, flipped=tick>=98;
- const running=!paused&&!reduced&&visible;
- return <section className="wf-auth-preview wf-live-demo" aria-label="WordFlow product preview" data-running={running} data-saved={saved} data-flipped={flipped}>
-  <div className="wf-demo-header">
-   <div className="wf-demo-caption"><span className="wf-demo-indicator" aria-hidden="true"/><span>See WordFlow in action</span></div>
-   {!reduced&&<button className="wf-demo-pause" type="button" onClick={()=>setPaused(p=>!p)} aria-label={paused?'Play product demonstration':'Pause product demonstration'}>{paused?<Play size={14} aria-hidden="true"/>:<Pause size={14} aria-hidden="true"/>}</button>}
-  </div>
-  <p className="wf-demo-sr">Example: Translate an English sentence into Dari, save a word, and practice its meaning with a flashcard. This is a demonstration, not an editable translator.</p>
-  <div className="wf-demo-window" aria-hidden="true">
-   <div className="wf-demo-window-head"><span><Languages size={17}/> Translate</span><span>EN <ArrowRight size={13}/> FA</span></div>
+ const stage=guest?(savedPair?2:status==='ready'?1:0):tick<70?0:tick<84?1:2;
+ const saved=guest?!!savedPair:tick>=70;
+ const reveal=guest?flipped:tick>=98;
+ const running=!guest&&!paused&&!reduced&&visible;
+ function edit(lang:'en'|'fa',value:string){
+  request.current?.abort();setGuest(true);setSource(lang);setInput(value.slice(0,300));setResult('');setStatus('idle');setSavedPair(null);setFlipped(false);
+ }
+ async function run(){
+  if(!guest||!input.trim()||status==='loading')return;
+  request.current?.abort();const controller=new AbortController();request.current=controller;
+  setStatus('loading');setResult('');setSavedPair(null);setFlipped(false);
+  try{const value=await translate(input,source,source==='en'?'fa':'en',controller.signal);if(!controller.signal.aborted){setResult(value);setStatus('ready');}}
+  catch{if(!controller.signal.aborted)setStatus('error');}
+ }
+ function reset(){request.current?.abort();setGuest(false);setPaused(false);setFrame(0);setInput('');setResult('');setStatus('idle');setSavedPair(null);setFlipped(false);}
+ const pair=source==='en'?{en:input,fa:result}:{en:result,fa:input};
+ return <section className="wf-auth-preview wf-live-demo" aria-label="Try WordFlow before signing in" data-running={running} data-saved={saved} data-flipped={reveal}>
+  <div className="wf-demo-header"><div className="wf-demo-caption"><span className="wf-demo-indicator" aria-hidden="true"/>Try WordFlow · No account needed</div><div className="wf-guest-controls">{guest?<button type="button" className="wf-demo-pause" onClick={reset} aria-label="Restart demonstration"><RefreshCw size={14}/></button>:!reduced&&<button type="button" className="wf-demo-pause" onClick={()=>setPaused(p=>!p)} aria-label={paused?'Play demo':'Pause demo'}>{paused?<Play size={14}/>:<Pause size={14}/>}</button>}</div></div>
+  <div className="wf-demo-window">
+   <div className="wf-demo-window-head"><span><Languages size={16}/> Translate</span><span>English <ArrowRight size={13}/> Dari</span></div>
    <div className="wf-demo-translation">
-    <div className="wf-demo-language"><small>English</small><div className="wf-demo-text" data-typing={tick<30}>{demoText(example.english,tick,0,30)}{tick<30&&<i/>}</div></div>
-    <div className="wf-demo-language"><small>Dari</small><div className="wf-demo-text" lang="fa-AF" dir="rtl" data-typing={tick>=36&&tick<62}>{demoText(example.dari,tick,36,62)}{tick>=36&&tick<62&&<i/>}</div></div>
+    {(['en','fa'] as const).map(lang=><label className="wf-demo-language" key={lang}><small>{lang==='en'?'English':'Dari'}</small><textarea aria-label={lang==='en'?'English text':'Dari text'} lang={lang==='fa'?'fa-AF':'en'} dir={lang==='fa'?'rtl':'ltr'} maxLength={300} placeholder={lang==='en'?'Type here…':'اینجا بنویسید…'} value={guest?(lang===source?input:result):lang==='en'?demoText(example.english,tick,0,30):demoText(example.dari,tick,36,62)} onFocus={()=>{if(!guest){setGuest(true);setSource(lang);setInput('');setResult('');setStatus('idle');}}} onChange={e=>edit(lang,e.target.value)}/></label>)}
    </div>
-   <div className="wf-demo-save" data-active={saved}><span><Bookmark size={16} fill={saved?'currentColor':'none'}/>{saved?'Saved to vocabulary':'Save a new word'}</span>{saved?<Check size={16}/>:<span className="wf-demo-save-placeholder"/>}</div>
-   <div className="wf-demo-practice">
-    <div className="wf-demo-practice-label"><Brain size={18}/><span>Practice your vocabulary</span></div>
-    <div className="wf-demo-flashcard" data-active={stage===2}>
-     <div className="wf-demo-flip">
-      <div className="wf-demo-face"><small>English</small><strong>{example.word}</strong></div>
-      <div className="wf-demo-face wf-demo-back"><small>Dari · Meaning</small><strong lang="fa-AF" dir="rtl">{example.meaning}</strong></div>
-     </div>
-    </div>
-   </div>
+   <div className="wf-guest-actions"><button type="button" className="wf-guest-translate" disabled={!guest||!input.trim()||status==='loading'} onClick={()=>void run()}><Languages size={15}/>{status==='loading'?'Translating…':'Translate'}</button><button type="button" className="wf-guest-save" disabled={!guest||status!=='ready'||saved} onClick={()=>{setSavedPair(pair);setFlipped(false);}}><Bookmark size={15} fill={saved?'currentColor':'none'}/>{saved?'Saved':'Save'}</button></div>
+   {guest&&status==='error'&&<p className="wf-guest-error" role="status">Translation unavailable. Try again.</p>}
+   <div className="wf-demo-practice"><div className="wf-demo-practice-label"><Brain size={16}/> Practice <small>{guest?'Temporary flashcard':'Example flashcard'}</small></div><button type="button" className="wf-demo-flashcard" data-active={stage===2} disabled={guest?!savedPair:true} onClick={()=>setFlipped(v=>!v)} aria-label={reveal?'Show English':'Reveal Dari meaning'}><span className="wf-demo-flip"><span className="wf-demo-face"><small>{guest?'Tap to reveal':'English'}</small><strong>{guest?savedPair?.en??'Save a translation':example.word}</strong></span><span className="wf-demo-face wf-demo-back"><small>Dari</small><strong lang="fa-AF" dir="rtl">{guest?savedPair?.fa??'':example.meaning}</strong></span></span></button></div>
   </div>
-  <ol className="wf-auth-roadmap wf-demo-roadmap" aria-label="Learning roadmap">
-   {[{label:'Translate',Icon:Languages},{label:'Save',Icon:Bookmark},{label:'Practice',Icon:Brain}].map(({label,Icon},i)=><li key={label} data-active={stage===i} data-complete={stage>i}><span className="wf-demo-step-icon">{stage>i?<Check size={18} aria-hidden="true"/>:<Icon size={18} aria-hidden="true"/>}</span><span>{label}</span></li>)}
-  </ol>
+  <ol className="wf-auth-roadmap wf-demo-roadmap" aria-label="Learning roadmap">{[{label:'Translate',Icon:Languages},{label:'Save',Icon:Bookmark},{label:'Practice',Icon:Brain}].map(({label,Icon},i)=><li key={label} data-active={stage===i} data-complete={stage>i}><span className="wf-demo-step-icon">{stage>i?<Check size={16}/>:<Icon size={16}/>}</span><span>{label}</span></li>)}</ol>
+  <p className="wf-guest-note">Text is sent to translation providers. Avoid private information. Sign in to keep your progress.</p>
  </section>;
 }
 
