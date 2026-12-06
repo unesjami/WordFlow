@@ -15,10 +15,11 @@ Deno.serve(async (req) => {
   if (!token) return reply(401, {error:'Sign in required'});
   try {
     const body = await req.json().catch(() => null);
-    if (body?.confirmation !== 'DELETE' || Object.keys(body).length !== 1) return reply(400, {error:'Confirmation required'});
+    if (body?.confirmation !== 'DELETE' || typeof body.email !== 'string' || Object.keys(body).length !== 2) return reply(400, {error:'Confirmation required'});
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:{user},error:authError} = await admin.auth.getUser(token);
     if (authError || !user) return reply(401, {error:'Sign in required'});
+    if (!user.email || body.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) return reply(400, {error:'Email confirmation does not match'});
     const {error:signOutError} = await admin.auth.admin.signOut(token,'global');
     if (signOutError) return reply(503, {error:'Unable to revoke sessions'});
     const {error:deleteError} = await admin.auth.admin.deleteUser(user.id,false);

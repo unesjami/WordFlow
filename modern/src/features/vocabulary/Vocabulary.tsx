@@ -21,6 +21,7 @@ import {PronounceButton} from '../learning/PronounceButton';
 const MemorizePanel=lazy(()=>import('../learning/MemorizePanel').then(module=>({default:module.MemorizePanel})));
 const Profile=lazy(()=>import('../profile/Profile').then(module=>({default:module.Profile})));
 const PasswordSettings=lazy(()=>import('../profile/PasswordSettings').then(module=>({default:module.PasswordSettings})));
+const DeleteAccountDialog=lazy(()=>import('../profile/PasswordSettings').then(module=>({default:module.DeleteAccountDialog})));
 
 export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;user:User;theme:'system'|'light'|'dark';setTheme:(theme:'system'|'light'|'dark')=>void;signOut:()=>Promise<void>}){
  const reduceMotion=useReducedMotion();
@@ -75,16 +76,17 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [deletingAccount,setDeletingAccount]=useState(false);
  const accountDeleteLock=useRef(false);
  const [deleteError,setDeleteError]=useState('');
- async function handleDeleteAccount(){
+ const [deleteOpen,setDeleteOpen]=useState(false);
+ async function handleDeleteAccount(confirmationEmail:string){
   if(accountDeleteLock.current||signOutLock.current)return;
   setDeleteError('');
   if(!navigator.onLine){setDeleteError('Connect to the internet first.');return;}
   if(locked.current||syncing.current||!snapshot.current){setDeleteError('Account data is syncing. Try again shortly.');return;}
-  if(!window.confirm('Permanently delete your account and all saved vocabulary? This cannot be undone.'))return;
+  if(!user.email||confirmationEmail.trim().toLowerCase()!==user.email.trim().toLowerCase()){setDeleteError('Enter your full account email.');return;}
   accountDeleteLock.current=true;locked.current=true;setDeletingAccount(true);
   let deleted=false;
   try{
-   const {data,error}=await supabase.functions.invoke('delete-account',{body:{confirmation:'DELETE'}});
+   const {data,error}=await supabase.functions.invoke('delete-account',{body:{confirmation:'DELETE',email:confirmationEmail.trim()}});
    if(error||data?.deleted!==true)throw Error('Deletion not confirmed');
    deleted=true;
    generation.current++;snapshot.current=null;stopSpeech();
@@ -432,8 +434,8 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
  <Suspense fallback={<div className="wf-setting-row" aria-busy="true"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Password & security</strong></div></div>}><PasswordSettings key={user.id+'-security'} user={user}/></Suspense>
  <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={signingOut} onClick={()=>void handleSignOut()}>{signingOut?'Signing out…':'Sign out'}<LogOut size={16}/></button></div>
- <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><Trash2 size={21}/></span><div className="wf-setting-copy"><strong>Delete account</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={deletingAccount} onClick={()=>void handleDeleteAccount()}>{deletingAccount?'Deleting…':'Delete'}<Trash2 size={16}/></button></div>
- {deleteError&&<p role="alert" className="text-sm">{deleteError}</p>}
+ <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><Trash2 size={21}/></span><div className="wf-setting-copy"><strong>Delete account</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={deletingAccount} onClick={()=>{setDeleteError('');setDeleteOpen(true);}}>{deletingAccount?'Deleting…':'Delete'}<Trash2 size={16}/></button></div>
+ {deleteOpen&&<Suspense fallback={null}><DeleteAccountDialog email={user.email??''} busy={deletingAccount} error={deleteError} onClose={()=>{setDeleteOpen(false);setDeleteError('');}} onConfirm={handleDeleteAccount}/></Suspense>}
 
  </motion.section>
  </div>:<>

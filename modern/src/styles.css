@@ -1797,3 +1797,10 @@ body{min-width:0}
  white-space:normal;
  text-align:center;
 }
+
+/* Permanent account deletion uses the standard account dialog. */
+.wf-delete-account-form{display:grid;gap:16px;min-width:0}
+.wf-delete-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wf-delete-account-actions .wf-action{min-height:46px;justify-content:center;border:1px solid var(--line);border-radius:10px}
+.wf-account-dialog .wf-delete-account-confirm{background:#b4232d;color:#fff;border:1px solid #b4232d}
+.wf-account-dialog .wf-delete-account-confirm:disabled{opacity:.45;cursor:not-allowed}
