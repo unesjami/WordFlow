@@ -1671,14 +1671,7 @@ body{min-width:0}
  .wf-signed-in .wf-settings-grid .wf-setting-action{width:var(--settings-control-width);min-height:36px;padding:5px 6px;gap:4px;font-size:11px;flex-wrap:nowrap;white-space:nowrap}
  .wf-signed-in .wf-settings-grid .wf-setting-action>svg{width:14px;height:14px}
  .wf-signed-in .wf-settings-grid .wf-setting-status{min-width:68px;min-height:28px;font-size:11px;padding:3px 8px}
- /* Email heading aligns to its icon; full address uses the available row width. */
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row{grid-template-rows:auto auto;row-gap:2px;align-items:center}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy{display:contents}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-symbol{grid-column:1;grid-row:1}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy>strong{grid-column:2;grid-row:1}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-action{grid-column:3;grid-row:1}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy>small{grid-column:2/-1;grid-row:2;min-width:0;max-width:100%;font-size:11px!important;white-space:nowrap!important;overflow-wrap:normal!important;overflow-x:auto;text-align:start;scrollbar-width:none}
- .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy>small::-webkit-scrollbar{display:none}
+ /* Email address uses the same inline layout as desktop. */
  .wf-signed-in .wf-settings-grid .wf-setting-row.wf-privacy-row{grid-template-columns:20px minmax(0,1fr)}
 }
 @media(max-width:340px){
@@ -1843,4 +1836,22 @@ body{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){
  .wf-page .wf-settings-grid .wf-setting-action{transition:none}
+}
+
+/* Account email: separate the label and value on the same settings row. */
+.wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy{
+ display:grid;grid-template-columns:max-content minmax(0,1fr);
+ align-items:center;gap:clamp(8px,2vw,24px);min-width:0;
+}
+.wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy>small{
+ min-width:0;text-align:end;justify-self:stretch;line-height:1.4;
+ overflow-wrap:anywhere;
+}
+@media(max-width:760px){
+ .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy{
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:6px;
+ }
+ .wf-signed-in .wf-settings-grid .wf-account-email>.wf-setting-row>.wf-setting-copy>small{
+  font-size:11px!important;
+ }
 }
