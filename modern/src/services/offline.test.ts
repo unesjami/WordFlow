@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import {describe,it,expect,vi,beforeEach} from 'vitest';
-import {loadLocal,storeLocal,makeSnapshot,openWorkspace,syncLocal,uploadSnapshot,acknowledgeSnapshot,fetchCleanUpdate} from './offline';
+import {loadLocal,storeLocal,makeSnapshot,openWorkspace,syncLocal,uploadSnapshot,acknowledgeSnapshot,fetchCleanUpdate,mergeWorkspace,reconcileSnapshot} from './offline';
 import {readWorkspace,writeWorkspace} from './workspace';
 vi.mock('./workspace',()=>({readWorkspace:vi.fn(),writeWorkspace:vi.fn()}));
 const words=[{en:'apple',fa:'سیب',kept:false,timestamp:1}];
@@ -60,5 +60,37 @@ describe('cached-first startup refresh',()=>{
   const remote=await refresh;expect(remote?.revision).toBe(2);
   await expect(storeLocal(remote!,local.version)).rejects.toThrow('another tab');
   expect(await loadLocal(local.userId)).toEqual(edited);
+ });
+});
+
+describe('safe automatic conflict reconciliation',()=>{
+ const apple={en:'apple',fa:'سیب',kept:false,timestamp:1};
+ const pear={en:'pear',fa:'گلابی',kept:false,timestamp:2};
+ const plum={en:'plum',fa:'آلو',kept:false,timestamp:3};
+ it('combines independent additions without losing a local deletion',()=>{
+  expect(mergeWorkspace([apple,pear],[pear,plum],[apple,{...pear,memorize:true}])).toEqual([ {...pear,memorize:true},plum ]);
+ });
+ it('preserves a remote deletion when the local record is unchanged',()=>{
+  expect(mergeWorkspace([apple],[apple,pear],[])).toEqual([pear]);
+ });
+ it('does not guess which concurrent edit should win',()=>{
+  expect(mergeWorkspace([apple],[{...apple,memorize:true}],[{...apple,historyHidden:true}])).toBeNull();
+ });
+ it('rebases a dirty snapshot against a newer cloud revision',async()=>{
+  const local=makeSnapshot('merge',[apple,pear],2,true,[apple]);
+  vi.mocked(readWorkspace).mockResolvedValue({words:[apple,plum],revision:3,preferences:{}});
+  const next=await reconcileSnapshot(local);
+  expect(next).toMatchObject({revision:3,dirty:true,words:[apple,pear,plum],baseWords:[apple,plum]});
+ });
+ it('does not overwrite a legacy dirty snapshot with an unknown baseline',async()=>{
+  const local=makeSnapshot('legacy',[apple],2,true);
+  vi.mocked(readWorkspace).mockResolvedValue({words:[pear],revision:3,preferences:{}});
+  await expect(reconcileSnapshot(local)).rejects.toThrow('Cloud workspace changed');
+  expect(writeWorkspace).not.toHaveBeenCalled();
+ });
+ it('retains the uploaded base when edits arrive during a network write',()=>{
+  const original=makeSnapshot('edit-during-upload',[apple],2,true,[]);
+  const edited=makeSnapshot('edit-during-upload',[pear],2,true,[]);
+  expect(acknowledgeSnapshot(original,edited,3)).toMatchObject({dirty:true,baseWords:[apple],words:[pear]});
  });
 });
