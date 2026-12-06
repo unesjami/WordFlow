@@ -41,8 +41,49 @@ function useWordFlowTooltips(){
  },[]);
 }
 
+// Track the actual visible viewport, including iOS overlay keyboards.
+// CSS owns layout; no React renders or polling are needed for keyboard changes.
+function useMobileKeyboard(){
+ useEffect(()=>{
+  const root=document.documentElement,viewport=window.visualViewport;
+  const mobile=window.matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1000px)');
+  let frame=0,baseline=0,lastWidth=0,keyboardOpen=false;
+  const editable=()=>{const node=document.activeElement;return node instanceof HTMLElement&&node.matches('textarea:not([readonly]):not([disabled]),input:not([readonly]):not([disabled]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=hidden]):not([type=color]),[contenteditable=true]')?node:null;};
+  function update(){
+   frame=0;
+   if(!mobile.matches){root.removeAttribute('data-wf-keyboard');root.style.removeProperty('--wf-visible-height');root.style.removeProperty('--wf-visible-top');baseline=0;lastWidth=0;keyboardOpen=false;return;}
+   const height=viewport?.height??window.innerHeight,width=window.innerWidth,scale=viewport?.scale??1,field=editable();
+   if(Math.abs(width-lastWidth)>40){baseline=0;lastWidth=width;keyboardOpen=false;}
+   if(Math.abs(scale-1)>.03)return;
+   const full=Math.max(window.innerHeight,document.documentElement.clientHeight,height);
+   if(!field&&!keyboardOpen)baseline=full;
+   else baseline=Math.max(baseline,full);
+   const lost=baseline-height;
+   const open=lost>Math.max(110,baseline*.17)&&!!(field||keyboardOpen);
+   root.dataset.wfKeyboard=open?'open':'closed';
+   if(open){
+    root.style.setProperty('--wf-visible-height',Math.round(height)+'px');
+    root.style.setProperty('--wf-visible-top',Math.round(viewport?.offsetTop??0)+'px');
+    if(!keyboardOpen&&field){
+     const rect=field.getBoundingClientRect(),top=viewport?.offsetTop??0;
+     if(rect.top<top||rect.bottom>top+height-12)field.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
+    }
+   }else{
+    root.style.removeProperty('--wf-visible-height');root.style.removeProperty('--wf-visible-top');
+    if(!field)baseline=full;
+   }
+   keyboardOpen=open;
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+  function rotate(){baseline=0;lastWidth=0;keyboardOpen=false;schedule();}
+  schedule();viewport?.addEventListener('resize',schedule);viewport?.addEventListener('scroll',schedule);
+  window.addEventListener('resize',schedule);window.addEventListener('orientationchange',rotate);document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);mobile.addEventListener('change',schedule);
+  return()=>{cancelAnimationFrame(frame);viewport?.removeEventListener('resize',schedule);viewport?.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('orientationchange',rotate);document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);mobile.removeEventListener('change',schedule);root.removeAttribute('data-wf-keyboard');root.style.removeProperty('--wf-visible-height');root.style.removeProperty('--wf-visible-top');};
+ },[]);
+}
 export function App() {
   useWordFlowTooltips();
+  useMobileKeyboard();
   const [theme,setTheme]=useState<'system'|'light'|'dark'>(()=>{try{const t=localStorage.getItem('wf-appearance');return t==='light'||t==='dark'?t:'system';}catch{return 'system';}});
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('wf-appearance',theme);}catch{}},[theme]);
   const [session,setSession]=useState<Session|null>(null);
