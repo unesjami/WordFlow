@@ -19,7 +19,17 @@ function useWordFlowTooltips(){
   convert(document);
   const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='attributes'&&record.target instanceof HTMLElement){const node=record.target;if(node.matches('button[title],a[title],[role="button"][title]')){const label=node.getAttribute('title');if(label){node.dataset.wfTooltip=label;node.removeAttribute('title');}}}else for(const node of record.addedNodes){if(node instanceof HTMLElement){if(node.matches('button[title],a[title],[role="button"][title]')){const label=node.getAttribute('title');if(label){node.dataset.wfTooltip=label;node.removeAttribute('title');}}convert(node);}}}if(active&&!active.isConnected)hide();});
   function hide(){active=null;tip.dataset.visible='false';}
-  function show(node:HTMLElement){const raw=node.dataset.wfTooltip||node.getAttribute('title');if(!raw)return;const visibleText=(node.innerText||'').trim();if(visibleText&&Array.from(node.querySelectorAll('span')).some(span=>span.innerText.trim()&&span.getBoundingClientRect().width>0)||visibleText&&visibleText.toLowerCase()===raw.trim().toLowerCase()){hide();return;}const label=node.classList.contains('wf-pronounce')?'Pronounce':raw;active=node;tip.textContent=label;const rect=node.getBoundingClientRect();const width=tip.offsetWidth,height=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';tip.style.top=(rect.bottom+8+height<=window.innerHeight?rect.bottom+8:Math.max(8,rect.top-height-8))+'px';tip.dataset.visible='true';}
+  function show(node:HTMLElement){
+   // Only explicitly useful tooltips survive; accessible names remain intact.
+   if(!node.matches('.wf-pronounce,.wf-sidebar-toggle,.wf-nav-button')||
+      (node.matches('.wf-nav-button')&&!node.closest('.wf-workspace[data-sidebar-collapsed="true"]'))||
+      node.matches('.wf-pronounce')&&node.innerText.trim()){hide();return;}
+   const raw=node.dataset.wfTooltip||node.getAttribute('title');if(!raw)return;
+   const label=node.classList.contains('wf-pronounce')?'Pronounce':raw;
+   active=node;tip.textContent=label;const rect=node.getBoundingClientRect();const width=tip.offsetWidth,height=tip.offsetHeight;
+   tip.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';
+   tip.style.top=(rect.bottom+8+height<=window.innerHeight?rect.bottom+8:Math.max(8,rect.top-height-8))+'px';tip.dataset.visible='true';
+  }
   function target(event:Event){return event.target instanceof Element?event.target.closest<HTMLElement>(selector):null;}
   function over(event:PointerEvent){if(event.pointerType!=='mouse')return;const node=target(event);if(node?.dataset.wfTooltip&&node!==active)show(node);}
   function out(event:PointerEvent){if(active&&!(event.relatedTarget instanceof Node&&active.contains(event.relatedTarget)))hide();}
