@@ -164,13 +164,12 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
     timer=setTimeout(watchPlayback,200);
    };
    const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
-   const queuedAt=performance.now();
    utterance.onstart=markStarted;utterance.onboundary=markStarted;
-   utterance.onend=event=>{
+   utterance.onend=()=>{
     if(!current())return;
-    // An immediate, zero-duration end with no start/boundary is not
-    // successful playback. Do not require a second user click.
-    if(!started&&(event?.elapsedTime===0||(!event?.elapsedTime&&performance.now()-queuedAt<350))){fallback(true);return;}
+    // An end event alone cannot confirm playback, even after a long delay.
+    // Recover if the engine never emitted a start or boundary.
+    if(!started){fallback(true);return;}
     complete();
    };
    utterance.onerror=()=>fallback();
