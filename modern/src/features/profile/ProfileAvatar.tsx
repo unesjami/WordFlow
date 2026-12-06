@@ -51,8 +51,9 @@ export function ProfileAvatar({userId,initials,editing,accountPhoto}:{userId:str
   }
   const focus=()=>{if(!document.hidden)void refresh();};
   void refresh();window.addEventListener('focus',focus);window.addEventListener('online',focus);document.addEventListener('visibilitychange',focus);
-  const interval=window.setInterval(focus,30000);
-  return()=>{alive=false;window.clearInterval(interval);window.removeEventListener('focus',focus);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
+  const channel=supabase.channel('wf-photo:'+userId).on('postgres_changes',{event:'*',schema:'public',table:'profile_photos',filter:'user_id=eq.'+userId},focus).subscribe();
+  const interval=window.setInterval(focus,10000);
+  return()=>{alive=false;void supabase.removeChannel(channel);window.clearInterval(interval);window.removeEventListener('focus',focus);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
  },[userId]);
  async function choose(e:ChangeEvent<HTMLInputElement>){
   const file=e.currentTarget.files?.[0];e.currentTarget.value='';
