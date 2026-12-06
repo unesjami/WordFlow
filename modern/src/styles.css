@@ -1230,6 +1230,8 @@ body{min-width:0}
 /* Password settings live inside the existing Account card. */
 .wf-settings-security{min-width:0;border-bottom:1px solid var(--line)}
 .wf-settings-security>.wf-setting-row{border-bottom:0}
+.wf-settings-security>.wf-account-email{border-bottom:1px solid var(--line)}
+.wf-settings-security>.wf-account-email>.wf-setting-row{border-bottom:0}
 .wf-settings-security form{padding:0 0 14px;max-width:520px}
 .wf-settings-security>div:last-child:empty{display:none}
 .wf-settings-security>div:last-child:not(:empty){padding-bottom:10px}
