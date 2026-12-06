@@ -9,6 +9,7 @@ import {entryKind,isMemorizeItem,memorizeItems,canMemorize} from '../../domain';
 import {useReviewCount} from '../learning/useReviewCount';
 import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../services/navigation';
 import type {User} from '@supabase/supabase-js';
+import {supabase} from '../../services/supabase';
 import {recordActivity,syncActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot} from '../../services/offline';
@@ -38,6 +39,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const [loadFailed,setLoadFailed]=useState(false);
  const snapshot=useRef<Snapshot|null>(null);
  const [syncStatus,setSyncStatus]=useState('Loading');
+ const [activityReady,setActivityReady]=useState(false);
  const deletionEffects=useRef(new Set<()=>void>());
  const rowKeys=useRef(new WeakMap<Word,string>());
  const restoreMotion=useRef(new WeakMap<Word,number>());
@@ -81,15 +83,17 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   async function refreshActivity(){
    if(!active||running||!navigator.onLine||document.hidden||(!pending&&Date.now()-lastRead<10000))return;
    running=true;pending=false;
-   try{if(await syncActivity(userId))lastRead=Date.now();else pending=true;}
-   catch{pending=true;}finally{running=false;}
+   try{const ok=await syncActivity(userId);if(!active)return;setActivityReady(ok);if(ok)lastRead=Date.now();else pending=true;}
+   catch{pending=true;if(active)setActivityReady(false);}finally{running=false;}
   }
   const changed=()=>{pending=true;void refreshActivity();};
+  const remoteChanged=()=>{pending=true;void refreshActivity();};
+  const channel=supabase.channel('wf-activity:'+userId).on('postgres_changes',{event:'UPDATE',schema:'public',table:'wordflow_workspaces',filter:'user_id=eq.'+userId},remoteChanged).subscribe();
   const focus=()=>{if(!document.hidden){lastRead=0;void refreshActivity();}};
   const timer=window.setInterval(refreshActivity,3000);
   window.addEventListener('wf-activity-change',changed);window.addEventListener('online',focus);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
   void refreshActivity();
-  return()=>{active=false;window.clearInterval(timer);window.removeEventListener('wf-activity-change',changed);window.removeEventListener('online',focus);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
+  return()=>{active=false;void supabase.removeChannel(channel);window.clearInterval(timer);window.removeEventListener('wf-activity-change',changed);window.removeEventListener('online',focus);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
  },[userId]);
 
 
@@ -180,9 +184,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  }
  const timer=window.setInterval(()=>void flush(),2000);
  const reconnect=()=>{lastRead=0;void flush();};
+ const channel=supabase.channel('wf-vocabulary:'+userId).on('postgres_changes',{event:'UPDATE',schema:'public',table:'wordflow_workspaces',filter:'user_id=eq.'+userId},reconnect).subscribe();
  const offline=()=>setSyncStatus('Offline');
  window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('focus',reconnect);void flush();
- return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('focus',reconnect);};
+ return()=>{active=false;void supabase.removeChannel(channel);window.clearInterval(timer);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('focus',reconnect);};
  },[userId,reload]);
 
  useEffect(()=>{
@@ -396,7 +401,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.03}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><BookOpen size={25}/></span><div><h3>Data & sync</h3></div></header>
- <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"?"synced":"pending"} role="status" aria-label={syncStatus} title={syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Syncing":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?"Active":syncStatus}</span></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"&&activityReady?"synced":"pending"} role="status" aria-label={syncStatus==="Synced"&&!activityReady?"Activity sync pending":syncStatus} title={syncStatus==="Synced"&&!activityReady?"Activity sync pending":syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Syncing":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?(activityReady?"Active":"Syncing"):syncStatus}</span></div>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null||exporting} aria-busy={exporting} onClick={()=>void exportLocal()}>{exporting?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Download size={16}/>} {exporting?'Exporting…':'Export Excel'}</button></div>
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
