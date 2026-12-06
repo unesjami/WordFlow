@@ -50,12 +50,27 @@ export function mergeWorkspace(base:Word[],local:Word[],remote:Word[]):Word[]|nu
  }
  return merged;
 }
-// Rebase nonoverlapping changes on the newest server revision; never guess
-// about deleted entries in an older cache without a known common ancestor.
+// Recovery favors keeping learning data and explicit history removals.
+// For a legacy cache without a baseline, retain both sets of entries.
+export function recoverWorkspace(base:Word[]|undefined,local:Word[],remote:Word[]):Word[]{
+ const b=new Map((base??[]).map(w=>[identity(w),w]));
+ const l=new Map(local.map(w=>[identity(w),w])),r=new Map(remote.map(w=>[identity(w),w]));
+ const merged:Word[]=[];
+ for(const key of new Set([...l.keys(),...r.keys()])){
+  const before=b.get(key),left=l.get(key),right=r.get(key);
+  if(base&&same(left,right)){if(left)merged.push(left);continue;}
+  if(base&&same(left,before)){if(right)merged.push(right);continue;}
+  if(base&&same(right,before)){if(left)merged.push(left);continue;}
+  if(!left||!right){const item=left??right;if(item)merged.push(before?{...item,historyHidden:true}:item);continue;}
+  const review=!left.review?right.review:!right.review?left.review:left.review.count>=right.review.count?left.review:right.review;
+  const choose=<K extends keyof Word>(field:K):Word[K]=>before&&JSON.stringify(left[field])===JSON.stringify(before[field])?right[field]:left[field]??right[field];
+  merged.push({...right,...left,kept:choose('kept'),memorize:choose('memorize'),historyHidden:before?choose('historyHidden'):!!left.historyHidden||!!right.historyHidden,review,tags:[...new Set([...(left.tags??[]),...(right.tags??[])])]});
+ }
+ return merged;
+}
 export async function reconcileSnapshot(local:Snapshot):Promise<Snapshot>{
  const remote=await readWorkspace(local.userId),revision=remote?.revision??null,cloud=remote?.words??[];
  if(local.revision===revision)return local;
- const merged=local.baseWords?mergeWorkspace(local.baseWords,local.words,cloud):null;
- if(!merged)throw Error('Cloud workspace changed. Local changes are preserved.');
+ const merged=(local.baseWords?mergeWorkspace(local.baseWords,local.words,cloud):null)??recoverWorkspace(local.baseWords,local.words,cloud);
  return makeSnapshot(local.userId,merged,revision,true,cloud);
 }
