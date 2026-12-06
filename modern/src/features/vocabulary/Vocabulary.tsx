@@ -11,7 +11,7 @@ import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../ser
 import type {User} from '@supabase/supabase-js';
 import {recordActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
-import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot} from '../../services/offline';
+import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
 import {upsertLiveTranslation,clearHistoryWithUndo,restoreClearedHistory,historySweep,historyItems,setMemorizeItem,type ClearedHistoryEntry} from './model';
 import {LiveTranslator} from './LiveTranslator';
@@ -110,32 +110,61 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    if(locked.current||blocked||!snapshot.current)return false;
    locked.current=true;if(!quiet)setBusy(true);setError('');
    const current=generation.current;
-   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true);await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;setWords(next);setSyncStatus('Pending sync');return true;});}
+   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true,previous.baseWords??(!previous.dirty?previous.words:undefined));await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;setWords(next);setSyncStatus('Pending sync');return true;});}
    catch(e){if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Save failed. Reload before retrying.');}return false;}
    finally{if(generation.current===current){locked.current=false;if(!quiet)setBusy(false);}}
  }
  useEffect(()=>{
- let active=true;
+ let active=true,lastRead=0;
  async function flush(){
-  const local=snapshot.current;
-  if(!active||!local?.dirty||locked.current||syncing.current||!navigator.onLine)return;
-  syncing.current=true;setCloudBusy(true);setSyncStatus('Syncing');
+  let local=snapshot.current;
+  if(!active||!local||locked.current||syncing.current)return;
+  if(!navigator.onLine){setSyncStatus('Offline');return;}
+  if(!local.dirty&&Date.now()-lastRead<10000)return;
+  syncing.current=true;setCloudBusy(true);
   try{
-   const revision=await uploadSnapshot(local);
+   if(!local.dirty){
+    lastRead=Date.now();
+    const remote=await fetchCleanUpdate(local);
+    const checked=local;
+    await serializeLocal(async()=>{
+     if(!active||locked.current||snapshot.current?.version!==checked.version)return;
+     if(remote){await storeLocal(remote,checked.version);if(!active)return;snapshot.current=remote;setWords(remote.words);setRemoteEpoch(n=>n+1);}
+     setSyncStatus('Synced');
+    });return;
+   }
+   setSyncStatus('Syncing');
+   const rebased=await reconcileSnapshot(local);
+   if(!active)return;
+   if(rebased!==local){
+    const original=local;
+    const applied=await serializeLocal(async()=>{
+     if(!active||locked.current||snapshot.current?.version!==original.version)return false;
+     await storeLocal(rebased,original.version);
+     if(!active)return false;
+     snapshot.current=rebased;setWords(rebased.words);return true;
+    });
+    if(!applied)return;
+    local=rebased;
+   }
+   const uploaded=local;
+   const revision=await uploadSnapshot(uploaded);
    await serializeLocal(async()=>{
     if(!active)return;
     const latest=snapshot.current;if(!latest)return;
-    const updated=acknowledgeSnapshot(local,latest,revision);
+    const updated=acknowledgeSnapshot(uploaded,latest,revision);
     await storeLocal(updated,latest.version);
     if(!active)return;
     snapshot.current=updated;setSyncStatus(updated.dirty?'Pending sync':'Synced');
    });
-  }catch(e){if(active){const message=e instanceof Error?e.message:'Cloud sync unavailable';setSyncStatus(message.includes('changed')?'Sync conflict · local data saved':'Pending sync');}}
+  }catch(e){if(active){const message=e instanceof Error?e.message:'Cloud sync unavailable';setSyncStatus(!navigator.onLine?'Offline':message.includes('changed')?'Sync conflict · local data saved':'Pending sync');}}
   finally{if(active){syncing.current=false;setCloudBusy(false);}}
  }
- const timer=window.setInterval(()=>void flush(),15000);
- window.addEventListener('online',flush);void flush();
- return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',flush);};
+ const timer=window.setInterval(()=>void flush(),2000);
+ const reconnect=()=>{lastRead=0;void flush();};
+ const offline=()=>setSyncStatus('Offline');
+ window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('focus',reconnect);void flush();
+ return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('focus',reconnect);};
  },[userId,reload]);
 
  useEffect(()=>{
@@ -253,7 +282,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     if(generation.current!==current)return null;
     const previous=snapshot.current;if(!previous)return null;
     const cleared=clearHistoryWithUndo(previous.words);
-    const updated=makeSnapshot(userId,cleared.words,previous.revision,true);
+    const updated=makeSnapshot(userId,cleared.words,previous.revision,true,previous.baseWords??(!previous.dirty?previous.words:undefined));
     await storeLocal(updated,previous.version);
     if(generation.current!==current)return null;
     snapshot.current=updated;
@@ -347,7 +376,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.03}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><BookOpen size={25}/></span><div><h3>Data & sync</h3></div></header>
- <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"?"synced":"pending"} role="status" aria-label={syncStatus} title={syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Pending":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus}</span></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"?"synced":"pending"} role="status" aria-label={syncStatus} title={syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Pending":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?"Active":syncStatus}</span></div>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null||exporting} aria-busy={exporting} onClick={()=>void exportLocal()}>{exporting?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Download size={16}/>} {exporting?'Exporting…':'Export Excel'}</button></div>
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
