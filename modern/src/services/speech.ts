@@ -96,8 +96,8 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   try{if(synth.paused)synth.resume();}catch{}
   let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices());}catch{}
   const remembered=successfulVoice.get(value);
-  // Voice quality takes precedence over local availability or a previous fallback.
-  voices.sort((a,b)=>(preferRecorded?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  // Reuse a voice that previously completed this text to avoid repeated cold-engine failures and voice changes.
+  voices.sort((a,b)=>(preferRecorded?Number(b.localService)-Number(a.localService):0)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||score(b)-score(a)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
