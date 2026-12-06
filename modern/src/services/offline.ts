@@ -74,3 +74,15 @@ export async function reconcileSnapshot(local:Snapshot):Promise<Snapshot>{
  const merged=(local.baseWords?mergeWorkspace(local.baseWords,local.words,cloud):null)??recoverWorkspace(local.baseWords,local.words,cloud);
  return makeSnapshot(local.userId,merged,revision,true,cloud);
 }
+
+// Remove only the deleted account's device workspace; leave other accounts intact.
+export async function removeLocalWorkspace(userId:string):Promise<void>{
+ const db=await database();
+ try{await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction('workspaces','readwrite');
+  tx.objectStore('workspaces').delete(userId);
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error??Error('Could not clear local workspace'));
+  tx.onerror=()=>reject(tx.error??Error('Could not clear local workspace'));
+ });}finally{db.close();}
+}
