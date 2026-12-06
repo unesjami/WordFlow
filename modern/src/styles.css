@@ -1583,3 +1583,9 @@ body{min-width:0}
 .wf-account-dialog button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:480px){.wf-account-dialog-body{padding:20px;gap:18px}.wf-account-dialog-head h2{font-size:20px}.wf-account-dialog input{font-size:16px;min-height:48px}.wf-account-eye{width:44px;height:44px}.wf-account-password input{padding-inline-end:52px}.wf-account-dialog-head .wf-icon{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){.wf-account-dialog[open]{animation:none}.wf-account-dialog button{transition:none}}
+
+/* Security dialogs: restrained, consistent icon treatment. */
+.wf-account-dialog-symbol{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--surface));margin-block-end:5px}
+.wf-account-dialog .wf-primary{gap:8px}
+.wf-account-dialog .wf-primary svg,.wf-account-dialog .wf-action svg{flex:none;stroke-width:1.8}
+.wf-account-dialog-symbol svg{stroke-width:1.7}
