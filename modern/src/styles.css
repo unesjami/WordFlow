@@ -1855,3 +1855,73 @@ body{min-width:0}
   font-size:11px!important;
  }
 }
+
+
+/* Concentric corners: inner radius = outer radius minus the actual inset.
+   Only nested surfaces are paired; independent icons, pills and the desktop
+   navigation cutout retain their original silhouettes. */
+:root{
+ --wf-nested-radius:12px;
+ --wf-nested-padding:3px;
+ --wf-nested-border:1px;
+ --wf-nested-inner: max(0px, calc(var(--wf-nested-radius) - var(--wf-nested-padding) - var(--wf-nested-border)));
+}
+/* Translate: equal top/side/bottom insets around the language selector.
+   The outer card has a 1px border; the 4px padding gives a 5px total inset. */
+.wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{
+ --wf-language-padding:4px;
+ --wf-language-inner:max(0px,calc(var(--translate-radius,16px) - 1px - var(--wf-language-padding)));
+ border-radius:var(--translate-radius,16px);
+}
+.wf-live-language-bar,
+html[data-wf-keyboard=open] .wf-live-language-bar{
+ padding:var(--wf-language-padding,4px);
+ align-items:stretch;
+}
+.wf-live-language-bar>.wf-language-select{
+ border-radius:var(--wf-language-inner,11px);
+ align-self:stretch;
+}
+.wf-live-language-bar>.wf-live-swap{align-self:center;justify-self:center}
+/* Segmented selectors: one uniform gap and mathematically matching corners. */
+.wf-segments,
+.wf-library-panel .wf-segments,
+.wf-theme,
+.wf-settings-grid .wf-theme-compact,
+.wf-signed-in .wf-settings-grid .wf-theme-compact,
+.wf-auth-form .wf-auth-toggle{
+ border-radius:var(--wf-nested-radius);
+ padding:var(--wf-nested-padding);
+ border-width:var(--wf-nested-border);
+ border-style:solid;
+}
+.wf-segments button,
+.wf-library-panel .wf-segments button,
+.wf-theme button,
+.wf-settings-grid .wf-theme-compact button,
+.wf-signed-in .wf-settings-grid .wf-theme-compact button,
+.wf-auth-form .wf-auth-toggle button{
+ border-radius:var(--wf-nested-inner);
+}
+.wf-settings-grid .wf-theme-thumb{border-radius:inherit}
+.wf-auth-form .wf-auth-toggle::before{border-radius:var(--wf-nested-inner)}
+/* Password field controls: match the actual four-pixel internal inset. */
+.wf-auth-form .wf-auth-password input,
+.wf-account-dialog .wf-account-password input{
+ --wf-password-radius:10px;
+ border-radius:var(--wf-password-radius);
+ min-height:48px;
+}
+.wf-auth-form .wf-auth-password button{
+ top:4px;bottom:4px;right:4px;
+ border-radius:6px;
+}
+.wf-account-dialog .wf-account-eye{
+ inset-inline-end:4px;
+ width:40px;height:40px;
+ border-radius:6px;
+}
+@media(max-width:480px){
+ .wf-account-dialog .wf-account-password input{min-height:52px}
+ .wf-account-dialog .wf-account-eye{width:44px;height:44px}
+}
