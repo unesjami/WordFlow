@@ -110,7 +110,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    if(locked.current||blocked||!snapshot.current)return false;
    locked.current=true;if(!quiet)setBusy(true);setError('');
    const current=generation.current;
-   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true,previous.baseWords??(!previous.dirty?previous.words:undefined));await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;setWords(next);setSyncStatus('Pending sync');return true;});}
+   try{return await serializeLocal(async()=>{if(generation.current!==current)return false;const previous=snapshot.current;if(!previous)throw Error('Workspace unavailable');const local=makeSnapshot(userId,next,previous.revision,true,previous.baseWords??(!previous.dirty?previous.words:undefined));await storeLocal(local,previous.version);if(generation.current!==current)return false;snapshot.current=local;setWords(next);setSyncStatus(current=>current.startsWith('Sync conflict')||current==='Offline'?current:'Pending sync');return true;});}
    catch(e){if(generation.current===current){setBlocked(true);setError(e instanceof Error?e.message:'Save failed. Reload before retrying.');}return false;}
    finally{if(generation.current===current){locked.current=false;if(!quiet)setBusy(false);}}
  }
@@ -130,10 +130,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     await serializeLocal(async()=>{
      if(!active||locked.current||snapshot.current?.version!==checked.version)return;
      if(remote){await storeLocal(remote,checked.version);if(!active)return;snapshot.current=remote;setWords(remote.words);setRemoteEpoch(n=>n+1);}
-     setSyncStatus('Synced');
+     setSyncStatus(navigator.onLine?'Synced':'Offline');
     });return;
    }
-   setSyncStatus('Syncing');
+   // Keep pending/conflict status steady during automatic retry attempts.
    const rebased=await reconcileSnapshot(local);
    if(!active)return;
    if(rebased!==local){
@@ -155,7 +155,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
     const updated=acknowledgeSnapshot(uploaded,latest,revision);
     await storeLocal(updated,latest.version);
     if(!active)return;
-    snapshot.current=updated;setSyncStatus(updated.dirty?'Pending sync':'Synced');
+    snapshot.current=updated;setSyncStatus(!navigator.onLine?'Offline':updated.dirty?'Pending sync':'Synced');
    });
   }catch(e){if(active){const message=e instanceof Error?e.message:'Cloud sync unavailable';setSyncStatus(!navigator.onLine?'Offline':message.includes('changed')?'Sync conflict · local data saved':'Pending sync');}}
   finally{if(active){syncing.current=false;setCloudBusy(false);}}
@@ -294,7 +294,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
    // the hidden rows or canceling any fill-forwards animations.
    const now=Date.now();
    flushSync(()=>{
-    setWords(saved.snapshot.words);setSyncStatus('Pending sync');setHistoryReset(n=>n+1);setUndoNow(now);
+    setWords(saved.snapshot.words);setSyncStatus(current=>current.startsWith('Sync conflict')||current==='Offline'?current:'Pending sync');setHistoryReset(n=>n+1);setUndoNow(now);
     setUndos(items=>[...items.filter(item=>item.expires>now),{id:crypto.randomUUID(),entries:saved.entries,expires:now+5000}]);
    });
    cancelMotion();
@@ -376,7 +376,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  <motion.section className="wf-setting-card" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.03}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><BookOpen size={25}/></span><div><h3>Data & sync</h3></div></header>
- <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"?"synced":"pending"} role="status" aria-label={syncStatus} title={syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Pending":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?"Active":syncStatus}</span></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol"><Cloud size={21}/></span><div className="wf-setting-copy"><strong>Sync status</strong></div><span className="wf-setting-status" data-state={syncStatus.startsWith("Sync conflict")?"conflict":syncStatus==="Synced"?"synced":"pending"} role="status" aria-label={syncStatus} title={syncStatus}><i aria-hidden="true"/>{syncStatus.startsWith("Sync conflict")?"Conflict":syncStatus==="Pending sync"?"Syncing":syncStatus==="Saved locally"?"Local":syncStatus==="Loading"?"Loading":syncStatus==="Synced"?"Active":syncStatus}</span></div>
  <div className="wf-setting-row"><span className="wf-setting-symbol"><Download size={21}/></span><div className="wf-setting-copy"><strong>Export vocabulary</strong></div><button type="button" className="wf-setting-action" disabled={words===null||exporting} aria-busy={exporting} onClick={()=>void exportLocal()}>{exporting?<LoaderCircle size={16} className="wf-pronounce-spinner"/>:<Download size={16}/>} {exporting?'Exporting…':'Export Excel'}</button></div>
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
