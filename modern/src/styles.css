@@ -1685,3 +1685,30 @@ body{min-width:0}
  .wf-signed-in .wf-settings-grid .wf-setting-row:has(>.wf-theme-compact),
  .wf-signed-in .wf-settings-grid .wf-setting-row.wf-color-row{column-gap:6px}
 }
+
+/* Mobile keyboard mode: use the visible viewport rather than the layout viewport. */
+@media(max-width:760px),(pointer:coarse) and (max-width:1000px){
+ html[data-wf-keyboard=open] .wf-shell.wf-signed-in{position:fixed;inset:auto;inset-inline:0;top:var(--wf-visible-top,0px);height:var(--wf-visible-height,100dvh);max-height:var(--wf-visible-height,100dvh);min-height:0;overflow:hidden}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-workspace{grid-template-rows:minmax(0,1fr)}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-mobile-nav{display:none}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-toolbar{padding-block:6px;min-height:36px;flex-shrink:0}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-toolbar h2{font-size:18px;line-height:1.3}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-page{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:8px 16px;padding-bottom:12px;gap:8px}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-vocabulary-page>.wf-live-translator{flex:0 0 auto}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-vocabulary-page>.wf-library-panel{flex:0 0 auto;min-height:0;max-height:none}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-library-scroll{max-height:160px;flex:0 1 auto}
+ html[data-wf-keyboard=open] .wf-live-language-bar{min-height:42px;padding-inline:6px;gap:4px}
+ html[data-wf-keyboard=open] .wf-live-language-bar>.wf-language-select{min-height:40px}
+ html[data-wf-keyboard=open] .wf-live-pane{padding:8px 10px 4px;gap:2px}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-page .wf-live-pane textarea{min-height:44px;max-height:min(160px,28dvh);overflow-y:auto!important;font-size:16px}
+ html[data-wf-keyboard=open] .wf-signed-in .wf-undo-stack{bottom:8px}
+ html[data-wf-keyboard=open] .wf-account-dialog{position:fixed;inset:auto;inset-inline:0;top:calc(var(--wf-visible-top,0px) + 8px);margin:0 auto;max-height:calc(var(--wf-visible-height,100dvh) - 16px);overflow-y:auto;scroll-padding-block:12px}
+ html[data-wf-keyboard=open] .wf-account-dialog-body{padding:16px;gap:12px}
+ html[data-wf-keyboard=open] .wf-account-dialog-symbol{width:32px;height:32px;margin-block-end:2px}
+ html[data-wf-keyboard=open] .wf-account-dialog-head h2{font-size:18px}
+ html[data-wf-keyboard=open] .wf-settings-security .wf-account-dialog form{gap:12px}
+ html[data-wf-keyboard=open] .wf-account-dialog input{font-size:16px}
+ html[data-wf-keyboard=open] .wf-auth-shell{min-height:0;height:auto;max-height:none;overflow:visible}
+ html[data-wf-keyboard=open] .wf-auth-main{min-height:0;padding-block:16px}
+ html[data-wf-keyboard=open] .wf-auth-form{gap:10px}
+}
