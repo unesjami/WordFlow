@@ -10,7 +10,7 @@ import {useReviewCount} from '../learning/useReviewCount';
 import {readWorkspaceView,writeWorkspaceView,type WorkspaceView} from '../../services/navigation';
 import type {User} from '@supabase/supabase-js';
 import {supabase} from '../../services/supabase';
-import {recordActivity,syncActivity} from '../profile/analytics';
+import {recordActivity,syncActivity,readActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
 import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
@@ -337,10 +337,11 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
   exportLock.current=true;setExporting(true);setError('');
   try{
    const {buildVocabularyExcel}=await import('../../services/exportExcel');
-   const bytes=buildVocabularyExcel(local.words);
+   const latest=snapshot.current??local;
+   const bytes=buildVocabularyExcel(latest.words,readActivity(userId),new Date(),!latest.dirty&&syncStatus==='Synced'&&activityReady&&navigator.onLine?'Last confirmed cloud snapshot':'Local snapshot — cloud updates may be pending');
    const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
    const url=URL.createObjectURL(blob),a=document.createElement('a');
-   a.href=url;a.download='WordFlow-Vocabulary-'+new Date().toISOString().slice(0,10)+'.xlsx';
+   a.href=url;a.download='WordFlow-Export-'+new Date().toISOString().slice(0,10)+'.xlsx';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch{setError('Could not export Excel. Please try again.');}
   finally{exportLock.current=false;setExporting(false);}
