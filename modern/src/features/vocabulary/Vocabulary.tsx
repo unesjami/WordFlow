@@ -12,7 +12,7 @@ import type {User} from '@supabase/supabase-js';
 import {supabase} from '../../services/supabase';
 import {recordActivity,syncActivity,readActivity} from '../profile/analytics';
 import type {Review} from '../../domain';
-import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot} from '../../services/offline';
+import {loadLocal,openWorkspace,fetchCleanUpdate,storeLocal,makeSnapshot,uploadSnapshot,acknowledgeSnapshot,reconcileSnapshot,removeLocalWorkspace} from '../../services/offline';
 import type {Snapshot} from '../../services/offline';
 import {upsertLiveTranslation,clearHistoryWithUndo,restoreClearedHistory,historySweep,historyItems,setMemorizeItem,type ClearedHistoryEntry} from './model';
 import {LiveTranslator} from './LiveTranslator';
@@ -72,7 +72,30 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  const syncing=useRef(false);
  const [signingOut,setSigningOut]=useState(false);
  const signOutLock=useRef(false);
- async function handleSignOut(){if(signOutLock.current||locked.current)return;signOutLock.current=true;setSigningOut(true);try{await signOut();}catch{setError('Could not sign out. Try again.');}finally{signOutLock.current=false;setSigningOut(false);}}
+ const [deletingAccount,setDeletingAccount]=useState(false);
+ const accountDeleteLock=useRef(false);
+ const [deleteError,setDeleteError]=useState('');
+ async function handleDeleteAccount(){
+  if(accountDeleteLock.current||signOutLock.current)return;
+  setDeleteError('');
+  if(!navigator.onLine){setDeleteError('Connect to the internet first.');return;}
+  if(locked.current||syncing.current||!snapshot.current){setDeleteError('Account data is syncing. Try again shortly.');return;}
+  if(!window.confirm('Permanently delete your account and all saved vocabulary? This cannot be undone.'))return;
+  accountDeleteLock.current=true;locked.current=true;setDeletingAccount(true);
+  let deleted=false;
+  try{
+   const {data,error}=await supabase.functions.invoke('delete-account',{body:{confirmation:'DELETE'}});
+   if(error||data?.deleted!==true)throw Error('Deletion not confirmed');
+   deleted=true;
+   generation.current++;snapshot.current=null;stopSpeech();
+   await serializeLocal(()=>removeLocalWorkspace(userId)).catch(()=>{});
+   try{for(const prefix of ['wf-modern-activity:','wf-activity-device:','wf-activity-cloud:','wf-last-view:'])localStorage.removeItem(prefix+userId);}catch{}
+   await signOut();
+  }catch{setDeleteError(deleted?'Account deleted. Reload to sign out.':'Could not confirm deletion. Sign in again if needed and retry.');}
+  finally{if(!deleted){accountDeleteLock.current=false;locked.current=false;setDeletingAccount(false);}}
+ }
+
+ async function handleSignOut(){if(signOutLock.current||locked.current||accountDeleteLock.current)return;signOutLock.current=true;setSigningOut(true);try{await signOut();}catch{setError('Could not sign out. Try again.');}finally{signOutLock.current=false;setSigningOut(false);}}
  function serializeLocal<T>(task:()=>Promise<T>):Promise<T>{const next=localTail.current.then(task,task);localTail.current=next.catch(()=>{});return next;}
 
  const [reload,setReload]=useState(0);
@@ -81,7 +104,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  useEffect(()=>{
   let active=true,running=false,pending=true,lastRead=0;
   async function refreshActivity(){
-   if(!active||running||!navigator.onLine||document.hidden||(!pending&&Date.now()-lastRead<10000))return;
+   if(!active||running||accountDeleteLock.current||!navigator.onLine||document.hidden||(!pending&&Date.now()-lastRead<10000))return;
    running=true;pending=false;
    try{const ok=await syncActivity(userId);if(!active)return;setActivityReady(ok);if(ok)lastRead=Date.now();else pending=true;}
    catch{pending=true;if(active)setActivityReady(false);}finally{running=false;}
@@ -408,7 +431,10 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
  <Suspense fallback={<div className="wf-setting-row" aria-busy="true"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Password & security</strong></div></div>}><PasswordSettings key={user.id} user={user}/></Suspense>
- <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut} aria-busy={signingOut} onClick={()=>void handleSignOut()}>Sign out<LogOut size={16}/></button></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={signingOut} onClick={()=>void handleSignOut()}>Sign out<LogOut size={16}/></button></div>
+ <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><Trash2 size={21}/></span><div className="wf-setting-copy"><strong>Delete account</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={deletingAccount} onClick={()=>void handleDeleteAccount()}>{deletingAccount?'Deleting…':'Delete'}<Trash2 size={16}/></button></div>
+ {deleteError&&<p role="alert" className="text-sm">{deleteError}</p>}
+
  </motion.section>
  </div>:<>
  <LiveTranslator key={userId} historyReset={historyReset} words={words??[]} canSave={words!==null&&!blocked&&!busy} onSave={saveLiveTranslation} onCopy={copy} copied={copied} onError={setError}/>
