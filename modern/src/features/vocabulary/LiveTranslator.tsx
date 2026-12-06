@@ -62,6 +62,19 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   document.addEventListener('pointerdown',cancel,true);
   return()=>{cancel();window.removeEventListener('focus',restore);window.removeEventListener('pageshow',restore);document.removeEventListener('visibilitychange',restore);document.removeEventListener('pointerdown',cancel,true);};
  },[]);
+ // Animate only an explicit change of the selected mobile input, not typing or sync.
+ const previousPane=useRef(selectedPane);
+ useLayoutEffect(()=>{
+  const changed=previousPane.current!==selectedPane;previousPane.current=selectedPane;
+  if(!changed||!window.matchMedia('(max-width:760px)').matches||window.matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const panels=panelsRef.current;
+  if(!panels)return;
+  const animations=Array.from(panels.querySelectorAll<HTMLElement>('.wf-live-pane')).map(pane=>{
+   const offset=pane.dataset.language===selectedPane?5:-5;
+   return pane.animate([{transform:'translateY('+offset+'px)',opacity:.92},{transform:'translateY(0)',opacity:1}],{duration:150,easing:'ease-out'});
+  });
+  return()=>animations.forEach(animation=>animation.cancel());
+ },[selectedPane]);
  const wasDictating=useRef(false);
  // During dictation allow an in-flight translation to finish; otherwise
  // continuous interim recognition can starve the output indefinitely.
