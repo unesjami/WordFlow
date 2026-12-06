@@ -82,10 +82,10 @@ describe('safe automatic conflict reconciliation',()=>{
   const next=await reconcileSnapshot(local);
   expect(next).toMatchObject({revision:3,dirty:true,words:[apple,pear,plum],baseWords:[apple,plum]});
  });
- it('does not overwrite a legacy dirty snapshot with an unknown baseline',async()=>{
+ it('recovers both copies of a legacy dirty snapshot without a baseline',async()=>{
   const local=makeSnapshot('legacy',[apple],2,true);
   vi.mocked(readWorkspace).mockResolvedValue({words:[pear],revision:3,preferences:{}});
-  await expect(reconcileSnapshot(local)).rejects.toThrow('Cloud workspace changed');
+  expect(await reconcileSnapshot(local)).toMatchObject({revision:3,dirty:true,words:[apple,pear],baseWords:[pear]});
   expect(writeWorkspace).not.toHaveBeenCalled();
  });
  it('retains the uploaded base when edits arrive during a network write',()=>{
