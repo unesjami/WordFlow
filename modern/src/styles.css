@@ -1925,3 +1925,36 @@ html[data-wf-keyboard=open] .wf-live-language-bar{
  .wf-account-dialog .wf-account-password input{min-height:52px}
  .wf-account-dialog .wf-account-eye{width:44px;height:44px}
 }
+
+/* Login introduction: real typography, a static example and three learning steps. */
+.wf-auth-story{justify-content:flex-start;gap:clamp(24px,5vh,60px)}
+.wf-auth-story .wf-auth-brand{gap:16px;font-size:clamp(32px,3.4vw,54px);line-height:1;letter-spacing:-.045em}
+.wf-auth-story .wf-auth-brand img{width:clamp(68px,7vw,100px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:0;flex-shrink:0}
+.wf-auth-story .wf-auth-story-content{margin-block:auto;gap:clamp(24px,4vh,40px);max-width:540px}
+.wf-auth-story .wf-auth-story-content h2{font-size:clamp(42px,5.1vw,82px)}
+.wf-auth-preview{display:grid;gap:18px;width:100%;max-width:460px}
+.wf-auth-example{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);overflow:hidden}
+.wf-auth-example>div{display:grid;align-content:center;gap:7px;padding:16px;min-width:0}
+.wf-auth-example>div+div{border-inline-start:1px solid var(--line)}
+.wf-auth-example small{font-size:11px;color:var(--muted);font-weight:650}
+.wf-auth-example strong{font-size:clamp(14px,1.3vw,18px);font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+.wf-auth-example strong[dir=rtl]{text-align:start}
+.wf-auth-roadmap{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wf-auth-roadmap li{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;min-width:0}
+.wf-auth-roadmap svg{flex-shrink:0;color:var(--accent)}
+.wf-auth-story .wf-auth-example{background:#ffffff0d;border-color:#ffffff30;color:#f4fbf8}
+.wf-auth-story .wf-auth-example>div+div{border-color:#ffffff30}
+.wf-auth-story .wf-auth-example small{color:#b9d6cf}
+.wf-auth-story .wf-auth-roadmap{color:#d8eee8}
+.wf-auth-story .wf-auth-roadmap svg{color:#a7e5d5}
+.wf-auth-mobile-preview{display:none}
+@media(max-width:800px){
+ .wf-auth-main .wf-auth-mobile-brand{display:flex;align-items:center;gap:10px;justify-content:center;font-size:34px;letter-spacing:-.04em;margin:0 0 2px;line-height:1}
+ .wf-auth-main .wf-auth-mobile-brand img{width:64px;height:64px;object-fit:contain;border-radius:0}
+ .wf-auth-mobile-preview{display:block;margin-bottom:8px}
+ .wf-auth-mobile-preview .wf-auth-preview{gap:12px}
+ .wf-auth-mobile-preview .wf-auth-example>div{padding:11px 12px;gap:4px}
+ .wf-auth-mobile-preview .wf-auth-roadmap li{font-size:12px;gap:5px}
+ .wf-auth-mobile-preview .wf-auth-roadmap svg{width:17px;height:17px}
+ html[data-wf-keyboard=open] .wf-auth-mobile-preview{display:none}
+}
