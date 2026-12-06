@@ -1712,3 +1712,9 @@ body{min-width:0}
  html[data-wf-keyboard=open] .wf-auth-main{min-height:0;padding-block:16px}
  html[data-wf-keyboard=open] .wf-auth-form{gap:10px}
 }
+
+/* Account form validation uses the application design system, not browser bubbles. */
+.wf-account-dialog input[aria-invalid=true]{border-color:var(--wf-danger,#d15c57);box-shadow:0 0 0 1px var(--wf-danger,#d15c57)}
+.wf-account-feedback{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5;margin:0}
+.wf-account-feedback svg{flex:none;margin-top:2px}
+.wf-account-feedback span{min-width:0;overflow-wrap:anywhere}
