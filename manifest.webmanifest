@@ -9,7 +9,7 @@
   "theme_color": "#146464",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "wordflow-logo-v2.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
