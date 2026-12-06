@@ -20,7 +20,6 @@ import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from '../learning/PronounceButton';
 const MemorizePanel=lazy(()=>import('../learning/MemorizePanel').then(module=>({default:module.MemorizePanel})));
 const Profile=lazy(()=>import('../profile/Profile').then(module=>({default:module.Profile})));
-const ProfileIdentity=lazy(()=>import('../profile/Profile').then(module=>({default:module.ProfileIdentity})));
 const PasswordSettings=lazy(()=>import('../profile/PasswordSettings').then(module=>({default:module.PasswordSettings})));
 
 export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;user:User;theme:'system'|'light'|'dark';setTheme:(theme:'system'|'light'|'dark')=>void;signOut:()=>Promise<void>}){
@@ -431,7 +430,7 @@ export function Vocabulary({userId,user,theme,setTheme,signOut}:{userId:string;u
  </motion.section>
  <motion.section className="wf-setting-card wf-setting-account" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:.06}}>
  <header className="wf-setting-head"><span className="wf-setting-mark"><UserRound size={25}/></span><div><h3>Account</h3></div></header>
- <Suspense fallback={<div className="wf-setting-row" aria-busy="true"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Password & security</strong></div></div>}><ProfileIdentity key={user.id} user={user} editable/><PasswordSettings key={user.id+'-security'} user={user}/></Suspense>
+ <Suspense fallback={<div className="wf-setting-row" aria-busy="true"><span className="wf-setting-symbol"><ShieldCheck size={21}/></span><div className="wf-setting-copy"><strong>Password & security</strong></div></div>}><PasswordSettings key={user.id+'-security'} user={user}/></Suspense>
  <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><LogOut size={21}/></span><div className="wf-setting-copy"><strong>Sign out</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={signingOut} onClick={()=>void handleSignOut()}>{signingOut?'Signing out…':'Sign out'}<LogOut size={16}/></button></div>
  <div className="wf-setting-row"><span className="wf-setting-symbol wf-setting-danger"><Trash2 size={21}/></span><div className="wf-setting-copy"><strong>Delete account</strong></div><button type="button" className="wf-setting-action wf-setting-danger" disabled={signingOut||deletingAccount} aria-busy={deletingAccount} onClick={()=>void handleDeleteAccount()}>{deletingAccount?'Deleting…':'Delete'}<Trash2 size={16}/></button></div>
  {deleteError&&<p role="alert" className="text-sm">{deleteError}</p>}

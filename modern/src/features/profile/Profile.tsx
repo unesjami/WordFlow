@@ -20,7 +20,7 @@ export function Profile({user,words}:{user:User;words:Word[]}){
  const tiles=[{label:'Saved items',value:stats.words,Icon:BookOpen},{label:'Reviewed',value:stats.reviewed,Icon:Brain},{label:'Recall accuracy',value:stats.accuracy===null?'—':stats.accuracy+'%',Icon:Target},{label:'Due for review',value:stats.due,Icon:RefreshCw},{label:'Review attempts',value:stats.attempts,Icon:ChartNoAxesColumn},{label:'Active days',value:activeDays+' / '+days,Icon:CalendarDays}];
  return <section className="wf-profile-grid">
  <motion.section className="wf-panel wf-profile-hero" initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
- <ProfileIdentity user={user}/>
+ <ProfileIdentity user={user} editable/>
  </motion.section>
  <div className="wf-profile-section-heading"><h2>Your progress</h2></div>
  <div className="wf-profile-metrics">{tiles.map(({label,value,Icon},i)=><motion.div key={label} className="wf-panel wf-profile-metric" initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.18,delay:i*.025}}><span className="wf-profile-symbol"><Icon size={22}/></span><div><strong>{value}</strong><p>{label}</p></div></motion.div>)}</div>
