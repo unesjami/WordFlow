@@ -1589,3 +1589,9 @@ body{min-width:0}
 .wf-account-dialog .wf-primary{gap:8px}
 .wf-account-dialog .wf-primary svg,.wf-account-dialog .wf-action svg{flex:none;stroke-width:1.8}
 .wf-account-dialog-symbol svg{stroke-width:1.7}
+
+/* Mobile translator: always place the chosen input above its output. */
+@media(max-width:760px){
+ .wf-live-panels>.wf-live-pane{order:1;border-inline-start:0;border-block-start:1px solid var(--line)}
+ .wf-live-panels>.wf-live-pane[data-selected=true]{order:0;border-block-start:0;border-top:0}
+}
