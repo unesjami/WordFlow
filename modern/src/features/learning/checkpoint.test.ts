@@ -20,3 +20,6 @@ describe('guided exercise checkpoints',()=>{
 });
 
 it('restores the verified word and sentence stage without restarting the word',()=>{const state={...base,studyStep:'sentence' as const};expect(decodeLesson(encodeLesson(state),[one,two])?.studyStep).toBe('sentence');});
+
+it('preserves the roadmap and finished state without discarding the lesson',()=>{const state={...base,phase:'result' as const,mapVisible:true,finished:true,learnSkipped:true};expect(decodeLesson(encodeLesson(state),[one,two])).toEqual(state);});
+it('returns to the roadmap after recovering the final committed recall review',()=>{const review={count:1,correct:1,due:1000,interval:2};const state=decodeLesson(encodeLesson({...base,phase:'recall',mapVisible:false,pending:{known:true,review}}),[{...one,review},two])!;expect(state.phase).toBe('exercise');expect(state.mapVisible).toBe(true);});
