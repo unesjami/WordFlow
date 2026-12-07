@@ -15,6 +15,14 @@ export function isTranslationInTarget(value:string,target:Language):boolean{
  // numerals, proper nouns and technical identifiers eligible.
  return target!=='en'||inputLanguage(value,'en')==='en';
 }
+// A provider may simply echo an unknown word. That is not evidence of
+// a spelling error (names and acronyms can be unchanged), but it is not
+// a verified bilingual vocabulary pair either. Numbers are exempt.
+export function isUntranslatedEcho(source:Language,text:string,value:string):boolean{
+ const normalize=(s:string)=>s.trim().replace(/\s+/gu,' ').toLowerCase();
+ const original=normalize(text);
+ return !!original&&original===normalize(value)&&/\p{L}/u.test(original)&&inputLanguage(original,source)===source;
+}
 export function switchTranslationDirection(source:Language,text:string,result:TranslationResult|null,next:Language,previousDraft=''){
  if(next===source)return {source,text,result};
  const current=translationDisplay(result,source,text).current;
@@ -29,7 +37,7 @@ export function switchTranslationDirection(source:Language,text:string,result:Tr
 // A visible previous translation is not a valid result for the current input.
 export function translationDisplay(result:TranslationResult|null,source:Language,text:string){
  const clean=text.trim();
- const visible=clean&&result?.source===source&&isTranslationInTarget(result.value,oppositeLanguage(source))?result.value:'';
+ const visible=clean&&result?.source===source&&isTranslationInTarget(result.value,oppositeLanguage(source))&&!isUntranslatedEcho(source,result.text,result.value)?result.value:'';
  const current=visible&&result?.text===clean?visible:'';
  return {visible,current};
 }
@@ -94,7 +102,7 @@ export function savedTranslation(words:readonly Word[],text:string,source:Langua
  const query=cleanText(text);
  for(let i=words.length-1;i>=0;i--){
   const word=words[i],original=source==='en'?word.en:word.fa,result=source==='en'?word.fa:word.en;
-  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result)&&isTranslationInTarget(result,oppositeLanguage(source)))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
+  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result)&&isTranslationInTarget(result,oppositeLanguage(source))&&!isUntranslatedEcho(source,original,result))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
  }
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{

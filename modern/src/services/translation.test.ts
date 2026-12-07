@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,isTranslationInTarget} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,isTranslationInTarget,isUntranslatedEcho} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -153,5 +153,26 @@ describe('translation direction and input language',()=>{
   const fetch=vi.fn().mockResolvedValueOnce(response([[['اختصار']]])).mockResolvedValueOnce(response({responseStatus:200,responseData:{translatedText:'Abbreviation'}}));
   vi.stubGlobal('fetch',fetch);
   try{expect(await translate('اختصار','fa','en')).toBe('Abbreviation');expect(fetch.mock.calls[0][0]).toContain('sl=fa&tl=en');}finally{vi.unstubAllGlobals();}
+ });
+});
+
+describe('untranslated input and spelling warnings',()=>{
+ it('does not display or accept echoed gibberish as a translation',()=>{
+  const input='milisioze asdfas';
+  expect(isUntranslatedEcho('en',input,input)).toBe(true);
+  expect(translationDisplay({source:'en',text:input,value:input},'en',input)).toEqual({visible:'',current:''});
+ });
+ it('recognizes a provider echo despite case and whitespace changes',()=>{
+  expect(isUntranslatedEcho('en','  Milisioze asdfas ','milisioze  asdfas')).toBe(true);
+ });
+ it('does not flag a valid translation or neutral numerals',()=>{
+  expect(isUntranslatedEcho('en','Progress','پیشرفت')).toBe(false);
+  expect(isUntranslatedEcho('fa','پیشرفت','Progress')).toBe(false);
+  expect(isUntranslatedEcho('en','123','123')).toBe(false);
+ });
+ it('ignores invalid saved pairs without deleting history',()=>{
+  const words=[{en:'milisioze asdfas',fa:'milisioze asdfas',timestamp:1,kept:false}];
+  expect(savedTranslation(words,words[0].en,'en')).toBeUndefined();
+  expect(words).toHaveLength(1);
  });
 });

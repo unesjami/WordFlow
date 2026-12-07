@@ -1958,3 +1958,6 @@ html[data-wf-keyboard=open] .wf-live-language-bar{
  .wf-auth-mobile-preview .wf-auth-roadmap svg{width:17px;height:17px}
  html[data-wf-keyboard=open] .wf-auth-mobile-preview{display:none}
 }
+
+/* Native spelling underlines stay in the editable source; echoed output is not a translation. */
+.wf-live-spelling-note{margin:0;min-width:0;font-size:.8125rem;line-height:1.5;color:light-dark(#9a2828,#ffb0aa);overflow-wrap:anywhere}
