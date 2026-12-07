@@ -1298,7 +1298,7 @@ body{min-width:0}
 /* Align Translate with the narrower, centered learning layout. */
 @media(min-width:761px){
  .wf-page.wf-vocabulary-page{width:100%;max-width:1000px;margin-inline:auto;padding-inline:clamp(12px,2vw,24px);box-sizing:border-box}
- .wf-main:has(.wf-vocabulary-page)>.wf-toolbar,.wf-main:has(.wf-vocabulary-page)>.wf-inline-feedback{width:100%;max-width:1000px;margin-inline:auto;padding-inline:clamp(12px,2vw,24px);box-sizing:border-box}
+ .wf-main:has(.wf-vocabulary-page)>.wf-inline-feedback{width:100%;max-width:1000px;margin-inline:auto;padding-inline:clamp(12px,2vw,24px);box-sizing:border-box}
  .wf-page.wf-vocabulary-page>.wf-panel{width:100%;min-width:0;box-sizing:border-box}
  .wf-library-panel .wf-entry-text{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
  .wf-library-panel .wf-entry-line{align-items:start}
@@ -1494,7 +1494,6 @@ body{min-width:0}
 
 /* Translate: one reading hierarchy, one selected input, one contextual action. */
 .wf-vocabulary-page{--translate-space:16px;--translate-radius:16px;--translate-control:36px;--translate-text:clamp(18px,1.7vw,22px);gap:var(--translate-space)}
-.wf-main:has(.wf-vocabulary-page)>.wf-toolbar h2{font-size:24px;line-height:1.3;letter-spacing:-.025em}
 .wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator,.wf-page.wf-vocabulary-page>.wf-panel.wf-library-panel{border-radius:var(--translate-radius)}
 .wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator{border-color:var(--line)!important}
 .wf-page.wf-vocabulary-page>.wf-panel.wf-live-translator[data-input-focused=true]{border-color:color-mix(in srgb,var(--accent) 65%,var(--line))!important;box-shadow:none}
@@ -1526,7 +1525,6 @@ body{min-width:0}
 .wf-library-panel .wf-collection-empty{font-size:14px;line-height:1.6;padding:24px 12px;color:var(--muted)}
 @media(max-width:760px){
  .wf-vocabulary-page{--translate-space:12px;--translate-control:44px;--translate-text:17px}
- .wf-main:has(.wf-vocabulary-page)>.wf-toolbar h2{font-size:21px}
  .wf-live-language-bar{padding-inline:8px;min-height:52px}
  .wf-live-language-bar>.wf-language-select{min-height:44px}
  .wf-live-pane{padding:12px 12px 8px;gap:4px}
@@ -2023,3 +2021,9 @@ html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar{
 .wf-live-translator .wf-live-pane{cursor:text}
 .wf-live-translator .wf-live-pane button{cursor:pointer}
 .wf-live-translator .wf-live-pane button:disabled{cursor:default}
+
+/* Workspace titles use one shared viewport anchor, independent of page content widths. */
+@media(min-width:761px){
+ .wf-signed-in .wf-main>.wf-toolbar{width:100%;max-width:none;margin-inline:0;padding-inline:0;box-sizing:border-box}
+ .wf-signed-in .wf-main>.wf-toolbar h2{margin:0;font-size:clamp(21px,2vw,26px);line-height:1.2;letter-spacing:-.035em}
+}
