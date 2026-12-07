@@ -1,5 +1,5 @@
-const CACHE='wordflow-shell-v13';
-const SHELL=['./','./index.html','./manifest.webmanifest','./wordflow-icon-mono-v2.svg','./wordflow-mark-mono-v1.svg'];
+const CACHE='wordflow-shell-v14';
+const SHELL=['./','./index.html','./manifest.webmanifest','./wordflow-icon-mono-v2.svg','./wordflow-favicon-light-v3.svg','./wordflow-favicon-dark-v3.svg','./wordflow-mark-mono-v1.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('wordflow-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
