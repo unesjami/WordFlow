@@ -2,11 +2,34 @@ import type {Word} from '../domain';
 export const TRANSLATION_LIMIT=5000;
 export type Language='en'|'fa';
 export type TranslationResult={source:Language;text:string;value:string};
+export const oppositeLanguage=(language:Language):Language=>language==='en'?'fa':'en';
+// Only infer a direction from unambiguous script; mixed text and numbers
+// keep the explicitly selected language.
+export function inputLanguage(text:string,fallback:Language):Language{
+ const latin=/[A-Za-z]/.test(text); 
+ const arabic=Array.from(text).some(char=>/\p{Script=Arabic}/u.test(char)&&/\p{L}/u.test(char));
+ return latin===arabic?fallback:arabic?'fa':'en';
+}
+export function isTranslationInTarget(value:string,target:Language):boolean{
+ // English output cannot be entirely Persian letters. Keep mixed text,
+ // numerals, proper nouns and technical identifiers eligible.
+ return target!=='en'||inputLanguage(value,'en')==='en';
+}
+export function switchTranslationDirection(source:Language,text:string,result:TranslationResult|null,next:Language,previousDraft=''){
+ if(next===source)return {source,text,result};
+ const current=translationDisplay(result,source,text).current;
+ if(current&&current.length<=TRANSLATION_LIMIT&&isTranslationInTarget(text.trim(),source)){
+  return {source:next,text:current,result:{source:next,text:current.trim(),value:text.trim()}};
+ }
+ // Never promote a stale translation. Keep the old input separately and
+ // restore the last draft in the newly selected language, if available.
+ return {source:next,text:inputLanguage(text,source)===next?text:previousDraft,result:null};
+}
 // Retain the last successful output only for the same source language.
 // A visible previous translation is not a valid result for the current input.
 export function translationDisplay(result:TranslationResult|null,source:Language,text:string){
  const clean=text.trim();
- const visible=clean&&result?.source===source?result.value:'';
+ const visible=clean&&result?.source===source&&isTranslationInTarget(result.value,oppositeLanguage(source))?result.value:'';
  const current=visible&&result?.text===clean?visible:'';
  return {visible,current};
 }
@@ -71,7 +94,7 @@ export function savedTranslation(words:readonly Word[],text:string,source:Langua
  const query=cleanText(text);
  for(let i=words.length-1;i>=0;i--){
   const word=words[i],original=source==='en'?word.en:word.fa,result=source==='en'?word.fa:word.en;
-  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
+  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result)&&isTranslationInTarget(result,oppositeLanguage(source)))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
  }
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
@@ -169,7 +192,7 @@ async function translateLine(clean:string,source:Language,target:Language,signal
      const response=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
      if(!response.ok)throw Error('Translation service unavailable');
      const value=provider.parse(await response.json()).trim();
-     if(!value)throw Error('Empty translation');
+     if(!value||!isTranslationInTarget(value,target))throw Error('Invalid translation for target language');
      values.push(value);
     }
     const result=values.join(' ');

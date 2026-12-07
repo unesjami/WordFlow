@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,isTranslationInTarget} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -119,5 +119,39 @@ describe('5000 character translation input',()=>{
   expect(await translate(input,'en','fa')).toBe(input);
   expect(requests.length).toBeGreaterThan(1);
   expect(requests.every(q=>new TextEncoder().encode(q).length<=480)).toBe(true);
+ });
+});
+
+describe('translation direction and input language',()=>{
+ it('detects Persian input and retains the selected language for mixed or neutral text',()=>{
+  expect(inputLanguage('اختصار','en')).toBe('fa');
+  expect(inputLanguage('abbreviation','fa')).toBe('en');
+  expect(inputLanguage('HTML در وب','fa')).toBe('fa');
+  expect(inputLanguage('123','fa')).toBe('fa');
+ });
+ it('reverses a completed pair immediately when selecting Dari',()=>{
+  const reversed=switchTranslationDirection('en','Abbreviation',{source:'en',text:'Abbreviation',value:'اختصار'},'fa');
+  expect(reversed).toEqual({source:'fa',text:'اختصار',result:{source:'fa',text:'اختصار',value:'Abbreviation'}});
+  expect(translationDisplay(reversed.result,reversed.source,reversed.text).current).toBe('Abbreviation');
+ });
+ it('does not reverse an outdated response and restores the requested draft',()=>{
+  expect(switchTranslationDirection('en','New text',{source:'en',text:'Old text',value:'متن قدیمی'},'fa','سلام')).toEqual({source:'fa',text:'سلام',result:null});
+ });
+ it('preserves text already written in the newly selected language',()=>{
+  expect(switchTranslationDirection('en','اختصار',null,'fa')).toEqual({source:'fa',text:'اختصار',result:null});
+ });
+ it('rejects an entirely Persian result for English, including bad history entries',()=>{
+  expect(isTranslationInTarget('اختصار','en')).toBe(false);
+  expect(savedTranslation([{en:'اختصار',fa:'اختصار',timestamp:1,kept:false}],'اختصار','fa')).toBeUndefined();
+  expect(translationDisplay({source:'fa',text:'اختصار',value:'اختصار'},'fa','اختصار').current).toBe('');
+ });
+ it('allows a real English result including mixed script and numerals',()=>{
+  expect(isTranslationInTarget('Abbreviation (اختصار)','en')).toBe(true);
+  expect(isTranslationInTarget('123','en')).toBe(true);
+ });
+ it('requests English and falls back if a provider returns the Persian input',async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(response([[['اختصار']]])).mockResolvedValueOnce(response({responseStatus:200,responseData:{translatedText:'Abbreviation'}}));
+  vi.stubGlobal('fetch',fetch);
+  try{expect(await translate('اختصار','fa','en')).toBe('Abbreviation');expect(fetch.mock.calls[0][0]).toContain('sl=fa&tl=en');}finally{vi.unstubAllGlobals();}
  });
 });
