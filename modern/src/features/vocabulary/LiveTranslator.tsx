@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ArrowLeftRight,Check,Copy,Plus,RefreshCw,Mic} from 'lucide-react';
 import type {Word} from '../../domain';
 import {isMemorizeItem,canMemorize} from '../../domain';
-import {TRANSLATION_LIMIT,savedTranslation,translate,translationDisplay,isUntranslatedEcho,inputLanguage,switchTranslationDirection,oppositeLanguage as opposite,type Language,type TranslationResult} from '../../services/translation';
+import {TRANSLATION_LIMIT,savedTranslation,translate,translationDisplay,isUntranslatedEcho,inputLanguage,switchTranslationDirection,updateTranslationDrafts,acceptsDictationResult,oppositeLanguage as opposite,type Language,type TranslationResult} from '../../services/translation';
 import {PronounceButton} from '../learning/PronounceButton';
 import {stopSpeech} from '../../services/speech';
 import {useVoiceInput} from './useVoiceInput';
@@ -21,13 +21,15 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const selectedPane=source;
  const languageDrafts=useRef<Record<Language,string>>({en:'',fa:''});
  const pendingFocus=useRef<{language:Language;caret:number}|null>(null);
- const draft=useRef<Word|null>(null),lastSaved=useRef(''),session=useRef(0),revision=useRef(0),lock=useRef(false);
+ const draft=useRef<Word|null>(null),lastSaved=useRef(''),session=useRef(0),revision=useRef(0),editorGeneration=useRef(0),lock=useRef(false);
  const wordsRef=useRef(words),saveRef=useRef(onSave);
  wordsRef.current=words;saveRef.current=onSave;
  const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
  const panelsRef=useRef<HTMLDivElement>(null);
  const clean=text.trim();
- const {visible,current:valid}=translationDisplay(result,source,text);
+ const displayed=translationDisplay(result,source,text);
+ const visible=status==='error'&&!displayed.current?'':displayed.visible;
+ const valid=displayed.current;
  const unverified=status==='ready'&&result?.source===source&&result.text===clean&&isUntranslatedEcho(source,clean,result.value);
  const pair:Pair=source==='en'?{en:text,fa:valid}:{en:valid,fa:text};
  const key=valid?JSON.stringify([pair.en.trim(),pair.fa.trim()]):'';
@@ -36,6 +38,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const memorized=eligible&&!!existing&&isMemorizeItem(existing);
  const voice=useVoiceInput((language,transcript)=>{edit(language,transcript,false);});
  const latest=useRef({source,clean,result,composing});latest.current={source,clean,result,composing};
+ const saveState=useRef({key,canSave,historyReset,dictating:false});saveState.current={key,canSave,historyReset,dictating:voice.listening!==null};
  const dictating=voice.listening!==null;
  const focusState=useRef({selectedPane,dictating,composing});focusState.current={selectedPane,dictating,composing};
  // Restore the active language input when entering Translate or returning
@@ -83,27 +86,27 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  useEffect(()=>{
   const language=voice.listening;if(!language)return;
   const controller=new AbortController();
-  let timer:ReturnType<typeof setTimeout>|undefined,lastRequested='';
+  let timer:ReturnType<typeof setTimeout>|undefined,lastRequested='',lastGeneration=-1;
   async function tick(){
    if(controller.signal.aborted)return;
    const input=latest.current;
-   if(input.source===language&&input.clean&&!input.composing&&input.clean!==lastRequested){
-    const requested=input.clean;lastRequested=requested;
+   if(input.source===language&&input.clean&&!input.composing&&(input.clean!==lastRequested||lastGeneration!==editorGeneration.current)){
+    const requested=input.clean,requestedGeneration=editorGeneration.current;lastRequested=requested;lastGeneration=requestedGeneration;
     try{
      const value=savedTranslation(wordsRef.current,requested,language!)??await translate(requested,language!,opposite(language!),controller.signal);
      if(controller.signal.aborted)return;
-     if(latest.current.source===language&&latest.current.clean){
+     if(acceptsDictationResult(requestedGeneration,editorGeneration.current,language!,latest.current.source,latest.current.clean)){
       setResult({source:language!,text:requested,value});
       setStatus(latest.current.clean===requested?'ready':'loading');
      }
-    }catch{if(!controller.signal.aborted&&latest.current.source===language&&latest.current.clean===requested)setStatus('error');}
+    }catch{if(!controller.signal.aborted&&acceptsDictationResult(requestedGeneration,editorGeneration.current,language!,latest.current.source,latest.current.clean)&&latest.current.clean===requested){lastRequested='';setStatus('error');}}
    }
    if(!controller.signal.aborted)timer=setTimeout(()=>void tick(),180);
   }
   void tick();
   return()=>{clearTimeout(timer);controller.abort();};
  },[voice.listening,retry]);
- useEffect(()=>{draft.current=null;lastSaved.current=key;},[historyReset]);
+ useLayoutEffect(()=>{session.current++;draft.current=null;lastSaved.current=key;},[historyReset]);
  useEffect(()=>{
   const current=++revision.current;
   if(dictating){wasDictating.current=true;return;}
@@ -155,13 +158,23 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
    if(document.activeElement===field)pendingFocus.current={language:actual,caret:Math.min(field?.selectionStart??next.length,next.length)};
   }
   language=actual;
-  languageDrafts.current[language]=next;
+  const nextClean=next.trim();
+  languageDrafts.current=updateTranslationDrafts(languageDrafts.current,language,next);
+  // Whitespace-only input is an explicit clear, even if already empty.
+  if(!nextClean){
+   revision.current++;editorGeneration.current++;session.current++;
+   draft.current=null;lastSaved.current='';pendingFocus.current=null;
+   latest.current={source:language,clean:'',result:null,composing:false};
+   saveState.current={...saveState.current,key:''};
+   setResult(null);setSource(language);setText(next);setStatus('idle');return;
+  }
   // Whitespace edits do not invalidate an otherwise identical request.
-  if(language===source&&next.trim()===clean){setText(next);return;}
+  if(language===source&&nextClean===clean){setText(next);return;}
   revision.current++;
-  if(!next.trim()){session.current++;draft.current=null;lastSaved.current='';}
-  if(language!==source||!next.trim())setResult(null);
-  setSource(language);setText(next);setStatus(next.trim()?'loading':'idle');
+  if(language!==source){editorGeneration.current++;setResult(null);}
+  latest.current={source:language,clean:nextClean,result:language===source?result:null,composing};
+  saveState.current={...saveState.current,key:''};
+  setSource(language);setText(next);setStatus('loading');
  }
  function focus(language:Language){(language==='en'?englishRef:persianRef).current?.focus({preventScroll:true});}
  function selectLanguage(next:Language){
@@ -169,9 +182,12 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   if(next===source){focus(next);return;}
   if(valid&&valid.length>TRANSLATION_LIMIT){onError('The translated text exceeds the '+TRANSLATION_LIMIT+' character input limit. Shorten it before switching languages.');return;}
   const changed=switchTranslationDirection(source,text,result,next,languageDrafts.current[next]);
-  revision.current++;
-  languageDrafts.current[source]=text;
-  languageDrafts.current[next]=changed.text;
+  revision.current++;editorGeneration.current++;
+  // Empty input cannot revive either draft, even across repeated swaps.
+  languageDrafts.current=updateTranslationDrafts(languageDrafts.current,source,text);
+  if(changed.text.trim())languageDrafts.current=updateTranslationDrafts(languageDrafts.current,next,changed.text);
+  latest.current={source:changed.source,clean:changed.text.trim(),result:changed.result,composing:false};
+  if(!changed.result)saveState.current={...saveState.current,key:''};
   if(!changed.result){session.current++;draft.current=null;lastSaved.current='';}
   pendingFocus.current={language:next,caret:changed.text.length};
   setSource(changed.source);setText(changed.text);setResult(changed.result);
@@ -179,7 +195,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  }
  function swap(){selectLanguage(opposite(source));}
  async function save(memorize=false){
-  if(!key||!canSave||voice.listening||lock.current||(memorize&&!eligible)||(!memorize&&lastSaved.current===key))return;
+  if(!key||saveState.current.key!==key||!saveState.current.canSave||saveState.current.dictating||lock.current||(memorize&&!eligible)||(!memorize&&lastSaved.current===key))return;
   const current=session.current;lock.current=true;setSaving(true);
   try{
    const saved=await saveRef.current(pair.en,pair.fa,draft.current,memorize);
@@ -191,7 +207,8 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  // this draft until the user clears it or selects it for Memorize.
  useEffect(()=>{
   if(!key||!canSave||saving||voice.listening||lastSaved.current===key)return;
-  const timer=setTimeout(()=>void save(),1200);
+  const scheduledRevision=revision.current,scheduledHistory=historyReset;
+  const timer=setTimeout(()=>{if(revision.current===scheduledRevision&&saveState.current.historyReset===scheduledHistory&&saveState.current.key===key)void save();},1200);
   return()=>clearTimeout(timer);
  },[key,canSave,saving,historyReset,voice.listening]);
  return <section className="wf-panel wf-translator wf-live-translator" data-input-focused={focusedPane!==null} aria-label="Live translation">

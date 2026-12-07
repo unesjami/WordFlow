@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,isTranslationInTarget,isUntranslatedEcho} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,updateTranslationDrafts,acceptsDictationResult,isTranslationInTarget,isUntranslatedEcho} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -174,5 +174,48 @@ describe('untranslated input and spelling warnings',()=>{
   const words=[{en:'milisioze asdfas',fa:'milisioze asdfas',timestamp:1,kept:false}];
   expect(savedTranslation(words,words[0].en,'en')).toBeUndefined();
   expect(words).toHaveLength(1);
+ });
+});
+
+describe('live translator clear and request isolation',()=>{
+ const previous={source:'fa' as const,text:'قابل مذاکره',value:'negotiable'};
+ it('never revives an old English draft after deleting Dari input',()=>{
+  expect(switchTranslationDirection('fa','',previous,'en','negotiable')).toEqual({source:'en',text:'',result:null});
+ });
+ it('never revives a Dari draft after deleting English input',()=>{
+  expect(switchTranslationDirection('en','',null,'fa','قابل مذاکره')).toEqual({source:'fa',text:'',result:null});
+ });
+ it('treats whitespace-only input as a cleared session',()=>{
+  expect(switchTranslationDirection('fa',' \n\t ',previous,'en','negotiable')).toEqual({source:'en',text:'',result:null});
+  expect(updateTranslationDrafts({en:'negotiable',fa:'قابل مذاکره'},'fa','  ')).toEqual({en:'',fa:''});
+ });
+ it('clears both cached drafts when either input is deleted',()=>{
+  for(const language of ['en','fa'] as const){
+   const cleared=updateTranslationDrafts({en:'negotiable',fa:'قابل مذاکره'},language,'');
+   expect(cleared).toEqual({en:'',fa:''});
+  }
+ });
+ it('repeated switching after clear stays empty',()=>{
+  const drafts=updateTranslationDrafts({en:'negotiable',fa:'قابل مذاکره'},'fa','');
+  let state:{source:'en'|'fa';text:string;result:typeof previous|null|{source:'en'|'fa';text:string;value:string}}={source:'fa',text:'',result:null};
+  for(const next of ['en','fa','en','fa'] as const){
+   state=switchTranslationDirection(state.source,state.text,state.result,next,drafts[next]);
+   expect(state.text).toBe('');expect(state.result).toBeNull();
+  }
+ });
+ it('does not reuse a previous result when the current input is empty',()=>{
+  expect(translationDisplay(previous,'fa','')).toEqual({visible:'',current:''});
+ });
+ it('rejects old dictation responses after clearing and retyping in the same language',()=>{
+  expect(acceptsDictationResult(1,2,'fa','fa','سلام')).toBe(false);
+  expect(acceptsDictationResult(1,1,'fa','fa','')).toBe(false);
+  expect(acceptsDictationResult(1,1,'fa','en','Hello')).toBe(false);
+  expect(acceptsDictationResult(1,1,'fa','fa','سلام دوست من')).toBe(true);
+ });
+ it('preserves a valid current pair across a deliberate reverse',()=>{
+  expect(switchTranslationDirection('fa','قابل مذاکره',previous,'en','old')).toEqual({source:'en',text:'negotiable',result:{source:'en',text:'negotiable',value:'قابل مذاکره'}});
+ });
+ it('bounds an old draft to the input character limit',()=>{
+  expect(switchTranslationDirection('fa','سلام',null,'en','a'.repeat(TRANSLATION_LIMIT+1)).text.length).toBe(TRANSLATION_LIMIT);
  });
 });

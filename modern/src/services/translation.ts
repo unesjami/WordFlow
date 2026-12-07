@@ -24,6 +24,7 @@ export function isUntranslatedEcho(source:Language,text:string,value:string):boo
  return !!original&&original===normalize(value)&&/\p{L}/u.test(original)&&inputLanguage(original,source)===source;
 }
 export function switchTranslationDirection(source:Language,text:string,result:TranslationResult|null,next:Language,previousDraft=''){
+ if(!text.trim())return {source:next,text:'',result:null};
  if(next===source)return {source,text,result};
  const current=translationDisplay(result,source,text).current;
  if(current&&current.length<=TRANSLATION_LIMIT&&isTranslationInTarget(text.trim(),source)){
@@ -31,7 +32,16 @@ export function switchTranslationDirection(source:Language,text:string,result:Tr
  }
  // Never promote a stale translation. Keep the old input separately and
  // restore the last draft in the newly selected language, if available.
- return {source:next,text:inputLanguage(text,source)===next?text:previousDraft,result:null};
+ return {source:next,text:inputLanguage(text,source)===next?text:previousDraft.slice(0,TRANSLATION_LIMIT),result:null};
+}
+// A deliberate clear invalidates both language drafts, including whitespace.
+export function updateTranslationDrafts(drafts:Readonly<Record<Language,string>>,language:Language,text:string):Record<Language,string>{
+ return text.trim()?{...drafts,[language]:text}:{en:'',fa:''};
+}
+// A late dictation reply belongs to a particular live editor generation.
+// Interim results may remain visible while speech continues, never across clear/swap.
+export function acceptsDictationResult(requestGeneration:number,currentGeneration:number,source:Language,currentSource:Language,currentText:string):boolean{
+ return requestGeneration===currentGeneration&&source===currentSource&&!!currentText.trim();
 }
 // Retain the last successful output only for the same source language.
 // A visible previous translation is not a valid result for the current input.
