@@ -271,3 +271,14 @@
 }
 @media(max-width:360px){.wf-journey-nodes i{width:17px;height:17px}.wf-journey-nodes [data-current=true] i{width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){.wf-journey-nodes,.wf-journey-nodes *{transition:none!important;animation:none!important}}
+
+/* Auth mode transitions run on the existing form, preserving email, keyboard
+   focus and the independently running product tour. Distinct names restart
+   the same small entrance motion when switching modes, not during typing. */
+.wf-auth-shell .wf-auth-form[data-mode=login]{animation:wf-auth-mode-login 280ms cubic-bezier(.22,1,.36,1) both}
+.wf-auth-shell .wf-auth-form[data-mode=signup]{animation:wf-auth-mode-signup 280ms cubic-bezier(.22,1,.36,1) both}
+.wf-auth-shell .wf-auth-form[data-mode=verify]{animation:wf-auth-mode-verify 280ms cubic-bezier(.22,1,.36,1) both}
+@keyframes wf-auth-mode-login{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes wf-auth-mode-signup{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes wf-auth-mode-verify{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.wf-auth-shell .wf-auth-form[data-mode]{animation:none;opacity:1;transform:none}}
