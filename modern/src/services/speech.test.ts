@@ -388,3 +388,12 @@ describe('single learning segment',()=>{
   const done=vi.fn();speakLearningText('hello',done,vi.fn(),'learn');expect(done).not.toHaveBeenCalled();spoken[0].onstart?.();expect(done).not.toHaveBeenCalled();spoken[0].onend?.();expect(done).toHaveBeenCalledTimes(1);
  });
 });
+
+describe('learner-friendly speech rate',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('uses a slower rate and prefers a natural voice over a basic local voice',()=>{
+  const natural={...voice('Natural English','en-US'),localService:false};const basic=voice('Basic English','en-US');
+  const speak=vi.fn();vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[basic,natural],speak,cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false}});vi.stubGlobal('SpeechSynthesisUtterance',class{constructor(public text:string){}});
+  speakLearningText('you',vi.fn(),vi.fn(),'learn');expect(speak.mock.calls[0][0]).toMatchObject({rate:.72,voice:natural});
+ });
+});

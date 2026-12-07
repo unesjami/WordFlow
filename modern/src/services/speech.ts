@@ -55,7 +55,7 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null,preferRecorded=false){
  speakText(text,onError,key,preferRecorded,'en');
 }
-function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void){
+function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void,learning=false){
 
  const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
  // A second tap while the same word is starting must not reset its engine.
@@ -81,7 +81,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    if(id!==request)return;
    const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
    let player:HTMLAudioElement;
-   try{player=new Audio(url);player.muted=false;player.volume=1;player.preload='auto';}catch{playNext();return;}audio=player;
+   try{player=new Audio(url);player.muted=false;player.volume=1;player.preload='auto';if(learning){player.playbackRate=.85;player.preservesPitch=true;}}catch{playNext();return;}audio=player;
    const current=()=>id===request&&audio===player;
    let started=false;
    const fallback=()=>{if(!current())return;if(started){if(onComplete)fail();else stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
@@ -108,7 +108,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
   }
   const remembered=successfulVoice.get(language==='en'?value:'fa:'+value);
   // Prefer natural voices; reuse a previously successful voice among equally ranked choices.
-  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(preferRecorded||onComplete?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(!learning&&(preferRecorded||onComplete)?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
@@ -133,7 +133,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    const voiceKey=voice?.voiceURI??'implicit-English';
    if(voice)attempted.add(voice.voiceURI);
    utterance.lang=voice?.lang||(language==='fa'?'fa-IR':'en-US');if(voice)utterance.voice=voice;
-   utterance.rate=.96;utterance.pitch=1;utterance.volume=1;active=utterance;
+   utterance.rate=learning?(value.split(/\s+/).length<=2?.72:.82):.96;utterance.pitch=1;utterance.volume=1;active=utterance;
    const current=()=>id===request&&active===utterance;
    // Never replay an utterance that already produced speech. Only recover
    // before playback begins, otherwise the learner hears multiple voices.
@@ -237,5 +237,5 @@ export function speakLesson(en:string,fa:string,onError:(message:string)=>void,k
 /** A single audible segment for Listen & Repeat. Completion means playback
  * finished, not merely that the browser queued a request. */
 export function speakLearningText(text:string,onComplete:()=>void,onUnavailable:()=>void,key:string){
- speakText(text,()=>onUnavailable(),key,false,'en',onComplete);
+ speakText(text,()=>onUnavailable(),key,false,'en',onComplete,true);
 }
