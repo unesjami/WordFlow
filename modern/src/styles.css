@@ -1996,8 +1996,6 @@ html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar{
 }
 .wf-live-translator .wf-live-language-bar>.wf-language-select[data-language=fa]{border-inline-start:1px solid var(--line)}
 .wf-live-translator .wf-live-language-name{font-size:14px;font-weight:750;white-space:nowrap}
-.wf-live-translator .wf-live-language-role{margin:0;font-size:11px;font-weight:600;color:var(--accent);white-space:nowrap}
-.wf-live-translator .wf-language-select[aria-pressed=true] .wf-live-language-role{color:var(--muted)}
 .wf-live-translator .wf-live-language-bar>.wf-live-swap{
  position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;min-width:36px;min-height:36px;
  display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--accent)
@@ -2014,11 +2012,14 @@ html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar{
  .wf-live-translator .wf-live-language-bar{min-height:48px}
  .wf-live-translator .wf-live-language-bar>.wf-live-swap{width:40px;height:40px;min-width:40px;min-height:40px}
  .wf-live-pane-label{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px;font-weight:750;color:var(--ink);line-height:1.4}
- .wf-live-pane-label small{font-size:11px;font-weight:600;color:var(--muted)}
  .wf-live-pane[data-source=false] .wf-live-pane-label{color:var(--accent)}
- .wf-live-pane[data-source=false] .wf-live-pane-label small{color:var(--accent)}
  html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar,
  html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar>.wf-language-select{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.wf-live-translator .wf-live-language-bar>.wf-language-select{transition:none}}
 @media(forced-colors:active){.wf-live-translator .wf-live-language-bar>.wf-language-select[aria-pressed=true]{border:1px solid Highlight}.wf-live-translator .wf-live-language-bar>.wf-live-swap{border-color:ButtonText}}
+
+/* Both text panels are selectable; text selection and action buttons retain their native cursors. */
+.wf-live-translator .wf-live-pane{cursor:text}
+.wf-live-translator .wf-live-pane button{cursor:pointer}
+.wf-live-translator .wf-live-pane button:disabled{cursor:default}

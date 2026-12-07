@@ -200,7 +200,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     const active=selectedPane===language;
     const name=language==='en'?'English':'دری';
     return <button key={language} type="button" className="wf-language-select" data-language={language} aria-pressed={active} lang={language==='fa'?'fa-AF':'en'} aria-label={language==='en'?(active?'English, input language':'English, translation language. Select to type in English.'):(active?'دری، زبان ورودی':'دری، زبان ترجمه. برای وارد کردن متن دری انتخاب کنید.')} onClick={()=>selectLanguage(language)}>
-     <span className="wf-live-language-name">{name}</span><small className="wf-live-language-role">{language==='en'?(active?'Input':'Translation'):(active?'ورودی':'ترجمه')}</small>
+     <span className="wf-live-language-name">{name}</span>
     </button>;
    })}
    <button type="button" className="wf-live-icon wf-live-swap" aria-label="Switch translation direction" title="Switch language" onClick={swap}><ArrowLeftRight size={20}/></button>
@@ -212,8 +212,15 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
     // Remove it when the output is focused so editing never includes the dots.
     const pending=!active&&status==='loading';
     const animateDots=pending&&focusedPane!==language;
-    return <div className="wf-live-pane" key={language} data-language={language} data-selected={selectedPane===language} data-source={active} data-voice={voice.listening===language}>
-     <div className="wf-live-pane-label" aria-hidden="true" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'}><span>{language==='en'?'English':'دری'}</span><small>{language==='en'?(active?'Input':'Translation'):(active?'ورودی':'ترجمه')}</small></div>
+    return <div className="wf-live-pane" key={language} data-language={language} data-selected={selectedPane===language} data-source={active} data-voice={voice.listening===language} onClick={event=>{
+     // Selecting a pane uses the exact same direction-switch logic as the
+     // language header and swap button; action buttons keep their own behavior.
+     if(event.button!==0||!(event.target instanceof Element)||event.target.closest('button,a,[role="button"]'))return;
+     if(!active){selectLanguage(language);return;}
+     // Do not reset the caret or cancel dictation on an already active field.
+     if(!event.target.closest('textarea'))focus(language);
+    }}>
+     <div className="wf-live-pane-label" aria-hidden="true" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'}><span>{language==='en'?'English':'دری'}</span></div>
      <div className="wf-live-text-wrap" data-pending={animateDots}>
      {animateDots&&<div className="wf-live-text-mirror" lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-hidden="true">{content}<span className="wf-translation-dots"><i>.</i><i>.</i><i>.</i></span></div>}
      <textarea ref={language==='en'?englishRef:persianRef} lang={language==='fa'?'fa-AF':'en'} dir={language==='fa'?'rtl':'ltr'} aria-label={language==='en'?(active?'English input':'English translation'):(active?'متن ورودی دری':'ترجمه دری')} aria-describedby={active&&unverified?'wf-live-spelling-note':undefined} aria-busy={!active&&status==='loading'} placeholder={selectedPane===language?(language==='en'?'Enter English text':'متن دری را وارد کنید'):(status==='loading'?'':language==='en'?'English translation':'ترجمه دری')} value={content} onFocus={()=>setFocusedPane(language)} onBlur={()=>setFocusedPane(current=>current===language?null:current)} onChange={e=>{voice.cancel();edit(language,e.target.value,!composing);}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={e=>{setComposing(false);edit(language,e.currentTarget.value);}} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&key){e.preventDefault();void save();}}} maxLength={TRANSLATION_LIMIT} spellCheck={active} autoCorrect="off"/></div>
