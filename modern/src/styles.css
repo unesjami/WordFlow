@@ -1972,3 +1972,9 @@ html[data-theme=dark] .wf-mobile-brand{filter:invert(1)}
 @media(prefers-color-scheme:dark){html:not([data-theme=light]) .wf-mobile-brand{filter:invert(1)}}
 @media(forced-colors:active) and (prefers-color-scheme:light){.wf-sidebar-brand img,.wf-mobile-brand{filter:none}}
 @media(forced-colors:active) and (prefers-color-scheme:dark){.wf-sidebar-brand img,.wf-mobile-brand{filter:invert(1)}}
+
+/* Authentication shares the same neutral brand mark as the workspace.
+   Keep the official teal artwork for browser/PWA icons only. */
+.wf-auth-shell .wf-auth-brand img,#wf-font-gate img{filter:none}
+html[data-theme=dark] .wf-auth-shell .wf-auth-brand img,html[data-theme=dark] #wf-font-gate img{filter:invert(1)}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) .wf-auth-shell .wf-auth-brand img,html:not([data-theme=light]) #wf-font-gate img{filter:invert(1)}}
