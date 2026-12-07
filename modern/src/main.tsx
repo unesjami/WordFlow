@@ -1,21 +1,23 @@
 import { createRoot } from 'react-dom/client';
-import { StrictMode } from 'react';
+import { StrictMode,useLayoutEffect } from 'react';
 import './styles.css';
 import { App } from './App';
 import {registerPwa} from './services/pwa';
 import {prepareStartupFonts} from './services/startupFonts';
+import {settleStartupFonts} from './services/startupGate';
+import {StartupBoundary} from './features/startup/StartupBoundary';
 const root=document.getElementById('root')!;
 root.inert=true;
-// Begin font requests and session initialization in parallel.
-const fonts=prepareStartupFonts();
-createRoot(root).render(<StrictMode><App /></StrictMode>);
-void fonts.then(()=>{
+// Start the requests immediately; reveal only after React has committed a
+// visible loading, recovery or application screen. Never block on fonts forever.
+let fontStatus:'ready'|'fallback'|undefined,committed=false;
+function reveal(){
+ if(!committed||!fontStatus)return;
  root.inert=false;
- document.documentElement.dataset.wfFonts='ready';
+ document.documentElement.dataset.wfFonts=fontStatus;
  document.getElementById('wf-font-gate')?.remove();
-}).catch(()=>{
- document.documentElement.dataset.wfFonts='failed';
- const retry=document.getElementById('wf-font-retry');
- if(retry){retry.hidden=false;retry.addEventListener('click',()=>window.location.reload(),{once:true});}
-});
+}
+void settleStartupFonts(()=>prepareStartupFonts(),status=>{fontStatus=status;reveal();});
+function Root(){useLayoutEffect(()=>{committed=true;reveal();},[]);return <StartupBoundary><App/></StartupBoundary>;}
+createRoot(root).render(<StrictMode><Root/></StrictMode>);
 registerPwa();

@@ -47,6 +47,7 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  useLayoutEffect(()=>{saveLesson(userId,checkpoint?{...checkpoint,pending:pendingReview.current}:null);},[userId,sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback,studyStep]);
  const [audioReady,setAudioReady]=useState<'waiting'|'ready'|'retry'>('waiting');
  const speechAttempt=useRef(0),played=useRef('');
+ const restoredAudio=useRef(restored?.phase==='study'&&restored.studyStep!=='complete');
  const mic=useLearnRecognition();
  const speech=useSyncExternalStore(subscribeSpeech,getSpeechState);
  const lessonAudio=speech.owner===lessonAudioOwner?speech.phase:'idle';
@@ -57,6 +58,7 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  function playStudy(word:Word,step:'word'|'sentence'='word',example?:LessonExample){
   const target=step==='word'?word.en:example?.en;
   if(!target)return;
+  restoredAudio.current=false;
   mic.cancel();const attempt=++speechAttempt.current;played.current=JSON.stringify([word.timestamp,word.en,word.fa,step,target]);setAudioReady('waiting');
   stopSpeechForOwner(lessonAudioOwner);
   speakLearningText(target,()=>{if(speechAttempt.current===attempt)setAudioReady('ready');},()=>{if(speechAttempt.current===attempt)setAudioReady('retry');},lessonAudioOwner);
@@ -84,6 +86,7 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  useEffect(()=>{
   if(phase!=='study'||!item||studyStep==='complete'||!spokenTarget)return;
   const key=JSON.stringify([item.timestamp,item.en,item.fa,studyStep,spokenTarget]);
+  if(restoredAudio.current){played.current=key;setAudioReady('retry');return;}
   if(played.current!==key)playStudy(item,studyStep,currentExample);
  },[phase,item,studyStep,spokenTarget]);
  function confirmSpoken(){
@@ -151,7 +154,7 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
   <div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Prepare</button><span>Word {index+1} of {queue.length}</span></div>
   <div className="wf-memo-progress" role="progressbar" aria-label="Study progress" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={queue.length}><span style={{width:(index+1)/queue.length*100+'%'}}/></div>
   <div className="wf-memo-learn-content">
-   <div className="wf-memo-instruction"><h2>{studyStep==='complete'?'Nice work!':studyStep==='sentence'?'Listen and repeat the sentence':'Listen and repeat the word'}</h2><p>{studyStep==='complete'?'Moving to the next word…':lessonAudio!=='idle'?'Listen carefully.':mic.phase==='listening'?'Speak clearly now.':mic.phase==='retry'?'Try saying it again.':mic.phase==='unavailable'||!mic.supported?'You can continue without voice verification.':'Tap the microphone to repeat.'}</p></div>
+   <div className="wf-memo-instruction"><h2>{studyStep==='complete'?'Nice work!':studyStep==='sentence'?'Listen and repeat the sentence':'Listen and repeat the word'}</h2><p>{studyStep==='complete'?'Moving to the next word…':lessonAudio!=='idle'?'Listen carefully.':mic.phase==='listening'?'Speak clearly now.':mic.phase==='retry'?'Try saying it again.':mic.phase==='unavailable'||!mic.supported?'You can continue without voice verification.':audioReady==='retry'?'Tap the speaker to listen, or continue.':'Tap the microphone to repeat.'}</p></div>
    <div key={'learn-'+index} className="wf-memo-card wf-memo-animated-card wf-memo-learn-card">
     <div className="wf-memo-learn-word" data-verified={studyStep!=='word'}><strong lang="en" dir="auto">{item.en}{studyStep!=='word'&&<Check className="wf-memo-verified" size={18} aria-label="Word verified"/>}</strong><button type="button" className="wf-action wf-memo-learn-audio" data-phase={lessonAudio} data-retry={audioReady==='retry'} disabled={studyStep==='complete'||!spokenTarget} aria-busy={lessonAudio==='loading'} aria-label={lessonAudio==='idle'?(audioReady==='retry'?'Retry audio':'Replay audio'):'Stop audio'} title={lessonAudio==='idle'?(audioReady==='retry'?'Retry audio':'Replay audio'):'Stop audio'} onClick={()=>{if(studyStep==='complete')return;if(lessonAudio!=='idle'){stopStudy();setAudioReady('retry');}else playStudy(item,studyStep,currentExample);}}><Volume2 size={25}/>{lessonAudio==='loading'&&<span className="wf-memo-audio-dots" aria-hidden="true"><i/><i/><i/></span>}</button><p lang="fa-AF" dir="rtl">{item.fa}</p></div>
     <div className="wf-memo-learn-sentence" data-active={studyStep==='sentence'}><LearnExample word={item} example={currentExample} loading={currentExampleLoading}/></div>

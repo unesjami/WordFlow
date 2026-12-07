@@ -2027,3 +2027,22 @@ html[data-wf-keyboard=open] .wf-live-translator .wf-live-language-bar{
  .wf-signed-in .wf-main>.wf-toolbar{width:100%;max-width:none;margin-inline:0;padding-inline:0;box-sizing:border-box}
  .wf-signed-in .wf-main>.wf-toolbar h2{margin:0;font-size:clamp(21px,2vw,26px);line-height:1.2;letter-spacing:-.035em}
 }
+
+/* Shared pre-React and authentication startup appearance. */
+.wf-launch{display:grid;justify-items:center;align-content:center;gap:18px;text-align:center;color:var(--ink,light-dark(#172332,#f4f6fa));padding:24px;font-family:"Nunito Variable",system-ui,sans-serif}
+.wf-launch img{display:block;width:clamp(112px,15vw,148px);height:clamp(112px,15vw,148px);object-fit:contain;filter:none;background:transparent;border:0;border-radius:0;animation:wf-launch-enter .48s cubic-bezier(.22,1,.36,1) both}
+html[data-theme=dark] .wf-launch img{filter:invert(1)}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) .wf-launch img{filter:invert(1)}}
+.wf-launch-track{height:3px;width:68px;border-radius:999px;background:currentColor;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden;position:relative;margin-top:-24px}
+.wf-launch-track>i{position:absolute;inset:0 auto 0 0;width:30px;height:3px;border-radius:inherit;background:currentColor;opacity:.75;animation:wf-launch-travel 1.45s cubic-bezier(.45,0,.55,1) infinite}
+.wf-launch-label{font-size:12px;font-weight:600;opacity:.65;margin:0}
+.wf-launch-retry{display:grid;justify-items:center;gap:12px;max-width:320px;font-size:14px;line-height:1.5}
+.wf-launch-retry button,#wf-font-retry{min-height:44px;padding:9px 18px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+@keyframes wf-launch-enter{from{opacity:0;transform:translateY(5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes wf-launch-travel{0%{transform:translateX(-32px)}100%{transform:translateX(70px)}}
+@media(prefers-reduced-motion:reduce){.wf-launch img,.wf-launch-track>i{animation:none}.wf-launch-track>i{left:19px}}
+
+.wf-shell>.wf-startup{position:fixed;inset:0;display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center;width:100%;height:100dvh;padding:0;overflow:hidden;background:var(--bg)}
+.wf-shell>.wf-startup .wf-launch-track>i{height:3px;width:30px;border-radius:999px;background:currentColor}
+.wf-recovery{display:grid;place-items:center;min-height:220px;width:100%;height:100%;background:var(--bg);color:var(--ink)}
+#root>.wf-recovery{min-height:100dvh}
