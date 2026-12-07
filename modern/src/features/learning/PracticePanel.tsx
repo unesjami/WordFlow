@@ -1,14 +1,17 @@
-import {useRef,useState} from 'react';
+import {useRef,useState,useLayoutEffect} from 'react';
 import {ListChecks,Keyboard,Headphones,TextCursorInput,ArrowRight,X} from 'lucide-react';
 import type {Word} from '../../domain';
 import {practiceQueue,choices,cloze,normalizeAnswer,guidedQueue,guidedChoices,guidedCloze} from './model';
 import type {Mode} from './model';
 import {stopSpeech} from '../../services/speech';
 import {PronounceButton} from './PronounceButton';
+import {readExercise,saveExercise} from './checkpoint';
 const modeIcons={choice:ListChecks,typing:Keyboard,listen:Headphones,cloze:TextCursorInput};
 const modes:Record<Mode,string>={choice:'Multiple choice',typing:'English recall',listen:'Listening & dictation',cloze:'Fill in the blank'};
-export function PracticePanel({words,onActivity,guidedMode,choicePool=words,onComplete}:{words:Word[];onActivity:(correct:boolean)=>void;guidedMode?:Mode;choicePool?:Word[];onComplete?:(right:number,total:number)=>void}){
- const [mode,setMode]=useState<Mode|null>(guidedMode??null);const [queue,setQueue]=useState<Word[]>(()=>guidedMode?guidedQueue(words,guidedMode,choicePool):[]);const [index,setIndex]=useState(0);const [right,setRight]=useState(0);const [answer,setAnswer]=useState('');const [feedback,setFeedback]=useState<boolean|null>(null);const [error,setError]=useState('');const [options,setOptions]=useState<string[]>(()=>guidedMode==='choice'&&queue[0]?guidedChoices(queue[0],choicePool):[]);const answered=useRef(false);
+export function PracticePanel({words,onActivity,guidedMode,choicePool=words,onComplete,checkpoint}:{words:Word[];onActivity:(correct:boolean)=>void;guidedMode?:Mode;choicePool?:Word[];onComplete?:(right:number,total:number)=>void;checkpoint?:{userId:string;id:string;stage:number}}){
+ const [restored]=useState(()=>checkpoint&&guidedMode?readExercise(checkpoint.userId,checkpoint.id,checkpoint.stage,guidedMode,words):null);
+ const [mode,setMode]=useState<Mode|null>(guidedMode??null);const [queue,setQueue]=useState<Word[]>(()=>restored?.queue??(guidedMode?guidedQueue(words,guidedMode,choicePool):[]));const [index,setIndex]=useState(restored?.index??0);const [right,setRight]=useState(restored?.right??0);const [answer,setAnswer]=useState(restored?.answer??'');const [feedback,setFeedback]=useState<boolean|null>(restored?.feedback??null);const [error,setError]=useState('');const [options,setOptions]=useState<string[]>(()=>restored?.options??(guidedMode==='choice'&&queue[0]?guidedChoices(queue[0],choicePool):[]));const answered=useRef(restored?.feedback!==null&&restored?.feedback!==undefined);
+ useLayoutEffect(()=>{if(checkpoint&&guidedMode&&mode===guidedMode)saveExercise(checkpoint.userId,checkpoint.id,checkpoint.stage,{mode,queue,index,right,answer,feedback,options});},[checkpoint?.userId,checkpoint?.id,checkpoint?.stage,guidedMode,mode,queue,index,right,answer,feedback,options]);
  const current=queue[index];const expected=current?(mode==='choice'?current.fa:current.en):'';
  function start(m:Mode){setError('');const q=practiceQueue(words,m);if(!q.length){setError(m==='choice'?'Add at least two different meanings first.':m==='cloze'?'Add example sentences containing the English word.':'Translate a word or sentence first.');return;}setMode(m);setQueue(q);setIndex(0);setRight(0);setAnswer('');setFeedback(null);answered.current=false;setOptions(m==='choice'?choices(q[0],words):[]);}
  function check(value:string){if(answered.current||!value.trim()||!current)return;answered.current=true;const ok=normalizeAnswer(value)===normalizeAnswer(expected);setFeedback(ok);setAnswer(value);if(ok)setRight(n=>n+1);onActivity(ok);}

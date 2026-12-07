@@ -1,4 +1,4 @@
-import {lazy,Suspense,useMemo,useRef,useState,useEffect,useSyncExternalStore} from 'react';
+import {lazy,Suspense,useMemo,useRef,useState,useEffect,useLayoutEffect,useSyncExternalStore} from 'react';
 import {ArrowRight,ArrowLeft,Check,Eye,Trophy,RefreshCw,BookOpen,Brain,Layers,Sparkles,ListChecks,Keyboard,Headphones,TextCursorInput,Volume2} from 'lucide-react';
 import type {Word,Review} from '../../domain';
 import {normalizeAnswer,rate,guidedModes} from './model';
@@ -6,6 +6,7 @@ import {readyItems,practicePool,recommendedSelection,selectedItems} from './sess
 import {PronounceButton} from './PronounceButton';
 import {stopSpeech,speakLesson,getSpeechState,subscribeSpeech,stopSpeechForOwner} from '../../services/speech';
 import {localBilingualExample,fetchBilingualExample,exampleParts,type LessonExample} from './lessonExample';
+import {readLesson,saveLesson,type LessonCheckpoint,type LessonPhase} from './checkpoint';
 import './memorize-journey.css';
 const lessonAudioOwner='wf-memo-lesson';
 function LearnExample({word,example,loading}:{word:Word;example?:LessonExample;loading:boolean}){
@@ -13,30 +14,35 @@ function LearnExample({word,example,loading}:{word:Word;example?:LessonExample;l
  return <div className="wf-memo-learn-example"><div><small>Example</small>{example?<><p lang="en" dir="ltr">{render(example.en,word.en)}</p>{example.fa?<p className="wf-memo-example-dari" lang="fa-AF" dir="rtl">{render(example.fa,word.fa)}</p>:<p className="wf-memo-example-empty" lang="fa-AF" dir="rtl">{loading?'ترجمه در حال آماده شدن…':'ترجمهٔ جمله در دسترس نیست.'}</p>}</>:<p className="wf-memo-example-empty">{loading?'Finding an example…':'No usage example available.'}</p>}</div></div>;
 }
 const PracticePanel=lazy(()=>import('./PracticePanel').then(m=>({default:m.PracticePanel})));
-type Phase='plan'|'study'|'recall'|'result'|'exercise';
-type Props={words:Word[];readyCount:number;disabled:boolean;saveReview:(word:Word,review:Review)=>Promise<boolean>;onActivity:(correct:boolean)=>void;onAdd:()=>void;onError:(message:string)=>void};
-export function MemorizePanel({words,readyCount,disabled,saveReview,onActivity,onAdd,onError}:Props){
+type Phase=LessonPhase;
+type Props={userId:string;words:Word[];readyCount:number;disabled:boolean;saveReview:(word:Word,review:Review)=>Promise<boolean>;onActivity:(correct:boolean)=>void;onAdd:()=>void;onError:(message:string)=>void};
+export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onActivity,onAdd,onError}:Props){
+ const [restored]=useState(()=>readLesson(userId,words));
+ const [sessionId,setSessionId]=useState(()=>restored?.id??'');
  const ready=useMemo(()=>readyItems(words),[words,readyCount]);
  const [custom,setCustom]=useState<Set<Word>|null>(null);
  const [showAll,setShowAll]=useState(true);
- const [exerciseIndex,setExerciseIndex]=useState(0);
- const [exerciseScores,setExerciseScores]=useState<{right:number;total:number}[]>([]);
+ const [exerciseIndex,setExerciseIndex]=useState(restored?.exerciseIndex??0);
+ const [exerciseScores,setExerciseScores]=useState<{right:number;total:number}[]>(restored?.exerciseScores??[]);
  const pool=useMemo(()=>practicePool(words,ready,showAll),[words,ready,showAll]);
  const recommended=useMemo(()=>recommendedSelection(pool,ready),[pool,ready]);
  const selection=custom??recommended;
  const chosen=useMemo(()=>selectedItems(pool,selection),[pool,selection]);
  const reviewed=words.filter(word=>(word.review?.count??0)>0).length;
- const [phase,setPhase]=useState<Phase>('plan');
- const [queue,setQueue]=useState<Word[]>([]);
- const [index,setIndex]=useState(0);
- const [answer,setAnswer]=useState('');
- const [revealed,setRevealed]=useState(false);
- const [reverse,setReverse]=useState(false);
- const [remembered,setRemembered]=useState(0);
- const [missed,setMissed]=useState(0);
+ const [phase,setPhase]=useState<Phase>(restored?.phase??'plan');
+ const [queue,setQueue]=useState<Word[]>(restored?.queue??[]);
+ const [index,setIndex]=useState(restored?.index??0);
+ const [answer,setAnswer]=useState(restored?.answer??'');
+ const [revealed,setRevealed]=useState(restored?.revealed??false);
+ const [reverse,setReverse]=useState(restored?.reverse??false);
+ const [remembered,setRemembered]=useState(restored?.remembered??0);
+ const [missed,setMissed]=useState(restored?.missed??0);
  const [saving,setSaving]=useState(false);
- const [lastFeedback,setLastFeedback]=useState<'remembered'|'review'|null>(null);
+ const [lastFeedback,setLastFeedback]=useState<'remembered'|'review'|null>(restored?.lastFeedback??null);
  const [saveError,setSaveError]=useState('');
+ const checkpoint:LessonCheckpoint|null=phase==='plan'||!sessionId||!queue.length?null:{id:sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback};
+ const pendingReview=useRef<LessonCheckpoint['pending']>(undefined);
+ useLayoutEffect(()=>{saveLesson(userId,checkpoint?{...checkpoint,pending:pendingReview.current}:null);},[userId,sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback]);
  const [lessonAudioError,setLessonAudioError]=useState('');
  const speech=useSyncExternalStore(subscribeSpeech,getSpeechState);
  const lessonAudio=speech.owner===lessonAudioOwner?speech.phase:'idle';
@@ -63,21 +69,25 @@ export function MemorizePanel({words,readyCount,disabled,saveReview,onActivity,o
  const prompt=item?(reverse?item.fa:item.en):'';
  const matches=answer.trim()!==''&&normalizeAnswer(answer)===normalizeAnswer(expected);
  function toggle(word:Word){setCustom(previous=>{const next=new Set(previous??recommended);if(next.has(word))next.delete(word);else next.add(word);return next;});}
- function start(next:'study'|'recall'){if(!chosen.length||disabled)return;stopSpeech();setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setPhase(next);if(next==='study')playStudy(chosen[0]);}
- function back(){if(lock.current)return;stopSpeech();setCustom(null);setLastFeedback(null);setPhase('plan');setSaveError('');}
+ function start(next:'study'|'recall'){if(!chosen.length||disabled)return;stopSpeech();pendingReview.current=undefined;setSessionId(typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setPhase(next);if(next==='study')playStudy(chosen[0]);}
+ function back(){if(lock.current)return;stopSpeech();pendingReview.current=undefined;saveLesson(userId,null);setCustom(null);setLastFeedback(null);setPhase('plan');setSaveError('');}
  function beginRecall(){stopSpeech();setIndex(0);setAnswer('');setRevealed(false);setPhase('recall');}
  function nextStudy(){stopSpeech();if(index+1>=queue.length)beginRecall();else{setIndex(index+1);playStudy(queue[index+1]);}}
  function previousStudy(){if(index===0)return;stopSpeech();setIndex(index-1);playStudy(queue[index-1]);}
  async function submit(known:boolean){
   if(!item||!revealed||lock.current||disabled)return;
   lock.current=true;setSaving(true);setSaveError('');
+  const review=rate(item,known?'Good':'Again');
+  pendingReview.current={known,review};
+  if(checkpoint)saveLesson(userId,{...checkpoint,pending:pendingReview.current});
   try{
-   if(!await saveReview(item,rate(item,known?'Good':'Again'))){if(mounted.current)setSaveError('Could not save your review. Please try again.');return;}
+   if(!await saveReview(item,review)){pendingReview.current=undefined;if(mounted.current){saveLesson(userId,checkpoint);setSaveError('Could not save your review. Please try again.');}return;}
    if(!mounted.current)return;
+   pendingReview.current=undefined;
    stopSpeech();setLastFeedback(known?'remembered':'review');if(known)setRemembered(n=>n+1);else setMissed(n=>n+1);
    setAnswer('');setRevealed(false);
    if(index+1>=queue.length){setExerciseIndex(0);setPhase('exercise');}else setIndex(i=>i+1);
-  }catch{if(mounted.current)setSaveError('Could not save your review. Please try again.');}
+  }catch{pendingReview.current=undefined;if(mounted.current){saveLesson(userId,checkpoint);setSaveError('Could not save your review. Please try again.');}}
   finally{lock.current=false;if(mounted.current)setSaving(false);}
  }
 
@@ -117,6 +127,6 @@ export function MemorizePanel({words,readyCount,disabled,saveReview,onActivity,o
  </section>
  :phase==='recall'&&item?<section className="wf-memo-session"><div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" disabled={saving} onClick={back}><ArrowLeft size={17}/>Back</button><span className="wf-memo-recall-status">{lastFeedback&&<span key={index} className="wf-memo-feedback-chip" data-known={lastFeedback==='remembered'} role="status">{lastFeedback==='remembered'?<Sparkles size={14}/>:<RefreshCw size={14}/>} {lastFeedback==='remembered'?'Nice work!':'Keep going!'}</span>}<span>{index} / {queue.length}</span></span></div><div className="wf-memo-progress" role="progressbar" aria-label="Recall progress" aria-valuenow={index} aria-valuemin={0} aria-valuemax={queue.length}><span style={{width:index/queue.length*100+'%'}}/></div><div className="wf-memo-instruction"><h2>{reverse?'Recall the English':'Recall the meaning'}</h2></div><div key={'recall-'+index+'-'+reverse} className="wf-memo-card wf-memo-animated-card" data-revealed={revealed}><strong dir="auto">{prompt}</strong>{revealed&&<div className="wf-memo-reveal"><div className="wf-memo-card-rule"/><p dir="auto">{expected}</p></div>}{(!reverse||revealed)&&<PronounceButton text={item.en} onError={onError} label={'Pronounce '+item.en} showLabel/>}</div>
  {!revealed?<form className="wf-memo-answer" onSubmit={e=>{e.preventDefault();setRevealed(true);}}><label htmlFor="wf-memo-answer">Your answer</label><input id="wf-memo-answer" dir="auto" value={answer} onChange={e=>setAnswer(e.target.value)} placeholder="Type what you remember…" autoComplete="off"/><div className="wf-memo-map-actions"><button type="submit" className="wf-memo-primary"><Eye size={18}/>Reveal answer</button><button type="button" className="wf-memo-retry wf-memo-options-toggle" title="Switch language" aria-label="Switch language" onClick={()=>{stopSpeech();setReverse(v=>!v);setAnswer('');}}><RefreshCw size={18}/></button></div></form>:<div className="wf-memo-feedback wf-memo-reveal-feedback" aria-live="polite" data-match={matches}><p>{answer.trim()?matches?'Exact match!':'Compare your answer with the saved meaning.':'How well did you remember it?'}</p>{saveError&&<p role="alert" className="wf-memo-error">{saveError}</p>}<div className="wf-memo-rating"><button type="button" className="wf-memo-retry" disabled={disabled||saving} onClick={()=>void submit(false)}><RefreshCw size={18}/>Still learning</button><button type="button" className="wf-memo-primary" disabled={disabled||saving} onClick={()=>void submit(true)}><Check size={18}/>Got it</button></div></div>}
- </section>:phase==='result'?<section className="wf-memo-session wf-memo-result"><div className="wf-memo-result-icon wf-memo-celebration"><Trophy size={44} strokeWidth={1.6}/><span aria-hidden="true" className="wf-memo-sparkles">{Array.from({length:8},(_,i)=><i key={i}/>)}</span></div><h2>Session complete!</h2><p>You reviewed {remembered+missed} items · {exerciseRight}/{exerciseTotal} exercise answers correct.</p><div className="wf-memo-result-stats"><div><strong>{remembered}</strong><span>Remembered</span></div><div><strong>{missed}</strong><span>To revisit</span></div></div><div className="wf-memo-progress wf-memo-result-progress" role="progressbar" aria-label="Items remembered in this session" aria-valuenow={remembered} aria-valuemin={0} aria-valuemax={remembered+missed}><span style={{width:remembered/Math.max(1,remembered+missed)*100+'%'}}/></div><button type="button" className="wf-memo-primary" onClick={back}>Done<ArrowRight size={18}/></button></section>:phase==='exercise'?<section className="wf-memo-extra wf-guided-stage"><div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Back</button><span>Exercise {exerciseIndex+1} of 4</span></div><h2>{exerciseNames[exerciseIndex]}</h2><Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading exercise"><div className="wf-placeholder-row"><span/><span/></div></div>}><PracticePanel key={guidedModes[exerciseIndex]} words={queue} choicePool={words} guidedMode={guidedModes[exerciseIndex]} onComplete={completeExercise} onActivity={onActivity}/></Suspense></section>:null}
+ </section>:phase==='result'?<section className="wf-memo-session wf-memo-result"><div className="wf-memo-result-icon wf-memo-celebration"><Trophy size={44} strokeWidth={1.6}/><span aria-hidden="true" className="wf-memo-sparkles">{Array.from({length:8},(_,i)=><i key={i}/>)}</span></div><h2>Session complete!</h2><p>You reviewed {remembered+missed} items · {exerciseRight}/{exerciseTotal} exercise answers correct.</p><div className="wf-memo-result-stats"><div><strong>{remembered}</strong><span>Remembered</span></div><div><strong>{missed}</strong><span>To revisit</span></div></div><div className="wf-memo-progress wf-memo-result-progress" role="progressbar" aria-label="Items remembered in this session" aria-valuenow={remembered} aria-valuemin={0} aria-valuemax={remembered+missed}><span style={{width:remembered/Math.max(1,remembered+missed)*100+'%'}}/></div><button type="button" className="wf-memo-primary" onClick={back}>Done<ArrowRight size={18}/></button></section>:phase==='exercise'?<section className="wf-memo-extra wf-guided-stage"><div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Back</button><span>Exercise {exerciseIndex+1} of 4</span></div><h2>{exerciseNames[exerciseIndex]}</h2><Suspense fallback={<div className="wf-list-placeholder" role="status" aria-label="Loading exercise"><div className="wf-placeholder-row"><span/><span/></div></div>}><PracticePanel key={sessionId+'-'+exerciseIndex} checkpoint={{userId,id:sessionId,stage:exerciseIndex}} words={queue} choicePool={words} guidedMode={guidedModes[exerciseIndex]} onComplete={completeExercise} onActivity={onActivity}/></Suspense></section>:null}
  </div>;
 }
