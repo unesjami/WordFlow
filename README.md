@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://unesjami.github.io/WordFlow/"><img src="https://img.shields.io/badge/Live_Demo-Open-14b8a6?style=for-the-badge" alt="Live demo"></a>
+  <a href="https://wordflow-web.pages.dev/"><img src="https://img.shields.io/badge/Live_Demo-Open-14b8a6?style=for-the-badge" alt="Live demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2563eb?style=for-the-badge" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/English_%E2%87%84_Persian-Bilingual-7c3aed?style=for-the-badge" alt="Bilingual">
 </p>
