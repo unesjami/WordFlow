@@ -27,3 +27,6 @@ export function replayCheckpoint(origin:LessonCheckpoint,index:number):LessonChe
   exerciseScores:index===7?origin.exerciseScores.map(score=>({...score})):[],
   lastFeedback:null,studyStep:'word',mapVisible:false,finished:false,learnSkipped:false};
 }
+
+export function journeyPercent(stage:number,finished=false){return finished?100:Math.round(Math.min(7,Math.max(0,stage))/8*100);}
+export function nextLearnPosition(index:number,count:number){return index+1<count?index+1:null;}

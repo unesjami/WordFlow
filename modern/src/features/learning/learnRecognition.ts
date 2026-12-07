@@ -18,7 +18,7 @@ export function spokenMatch(expected:string,actual:string):number{
 function spokenWordTokens(text:string){return tokens(text).map(token=>token==='u'?'you':token);}
 export function passesSpeech(step:'word'|'sentence',expected:string,actual:string){
  if(step==='word'){const a=spokenWordTokens(expected),b=spokenWordTokens(actual);if(a.length===1)return b.length>0&&b.every(token=>token===a[0]);return spokenMatch(a.join(' '),b.join(' '))===1;}
- return spokenMatch(expected,actual)+1e-9>=.7;
+ return spokenMatch(expected,actual)>.5;
 }
 // Align in sequence, so an incorrectly repeated token cannot highlight a
 // different word. Preserve offsets for the actual rendered sentence.
@@ -51,29 +51,30 @@ export function useLearnRecognition(){
  function start(step:'word'|'sentence',expected:string,onPass:()=>void){
   cancel();const Ctor=browserRecognition();if(!Ctor){setPhase('unavailable');return;}
   let rec:Recognition;try{rec=new Ctor();}catch{setPhase('unavailable');return;}
-  let deadline:ReturnType<typeof setTimeout>|undefined,ending:ReturnType<typeof setTimeout>|undefined;
+  let deadline:ReturnType<typeof setTimeout>|undefined,ending:ReturnType<typeof setTimeout>|undefined,quiet:ReturnType<typeof setTimeout>|undefined;
   let finalText='',lastText='',stopping=false;
   const current=()=>active.current===session;
   const finish=(status:MicPhase,pass=false)=>{if(!current())return;active.current=null;session.dispose();setPhase(status);if(pass)onPass();};
   const settle=()=>{const pass=passesSpeech(step,expected,finalText||lastText);finish(pass?'idle':'retry',pass);};
   function requestStop(){
-   if(!current()||stopping)return;stopping=true;clearTimeout(deadline);
+   if(!current()||stopping)return;stopping=true;clearTimeout(deadline);clearTimeout(quiet);
    // Allow the engine to deliver its final result before closing.
    ending=setTimeout(settle,1800);try{rec.stop();}catch{settle();}
   }
-  const session={stop:requestStop,dispose:()=>{clearTimeout(deadline);clearTimeout(ending);rec.onstart=rec.onresult=rec.onerror=rec.onend=rec.onspeechend=null;try{rec.abort();}catch{}}};
-  rec.lang='en-US';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+  const session={stop:requestStop,dispose:()=>{clearTimeout(deadline);clearTimeout(ending);clearTimeout(quiet);rec.onstart=rec.onresult=rec.onerror=rec.onend=rec.onspeechend=null;try{rec.abort();}catch{}}};
+  rec.lang='en-US';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=5;
   rec.onstart=()=>{if(current())setPhase('listening');};
   rec.onresult=e=>{
    if(!current())return;
-   lastText=bestTranscript(e.results,step,expected);finalText=bestTranscript(e.results,step,expected,true);
-   setTranscript(lastText);
+   const nextText=bestTranscript(e.results,step,expected);finalText=bestTranscript(e.results,step,expected,true);
+   if(nextText&&nextText!==lastText){clearTimeout(quiet);quiet=setTimeout(requestStop,1100);}
+   lastText=nextText;setTranscript(lastText);
    if(passesSpeech(step,expected,finalText)){finish('idle',true);return;}
   };
   rec.onspeechend=()=>requestStop();
   rec.onend=settle;
   rec.onerror=e=>{if(e.error==='no-speech'&&lastText){settle();return;}finish(['not-allowed','service-not-allowed','audio-capture','network','language-not-supported'].includes(e.error)?'unavailable':'retry');};
-  active.current=session;setPhase('starting');deadline=setTimeout(requestStop,24000);
+  active.current=session;setPhase('starting');deadline=setTimeout(requestStop,12000);
   try{rec.start();}catch{finish('unavailable');}
  }
  return {phase,transcript,supported:!!browserRecognition(),start,stop,cancel};

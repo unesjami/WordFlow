@@ -533,3 +533,39 @@
  .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc::after{animation:none;opacity:inherit}
  .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc::after{opacity:0}
 }
+
+/* Shared roadmap metrics and compact prepare actions. */
+.wf-memo-roadmap-metrics{display:flex;align-items:center;gap:24px}
+.wf-memo-path-percent{display:grid;gap:5px;text-align:right;justify-items:end;padding-inline-end:24px;border-inline-end:1px solid var(--line)}
+.wf-memo-path-percent strong{font-size:clamp(28px,3.4vw,42px);font-weight:800;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
+.wf-memo-path-percent strong span{font-size:.56em}
+.wf-memo-path-percent small{font-size:12px;color:var(--muted);white-space:nowrap}
+.wf-memo-roadmap-nodes li[data-status=skipped] .wf-memo-roadmap-disc{border:1px dashed var(--accent);color:var(--accent)}
+.wf-memo-map .wf-memo-prepare-grid li{align-items:center}
+.wf-memo-map .wf-memo-prepare-grid .wf-memo-item{flex:1;min-width:0}
+.wf-memo-remove-word{display:grid;place-items:center;flex:none;width:32px;height:36px;margin-inline-end:4px;color:var(--muted);background:none;border:0;border-radius:7px}
+.wf-memo-remove-word:hover,.wf-memo-remove-word:focus-visible{color:var(--accent);background:var(--soft)}
+.wf-memo-prepare-note{display:flex;align-items:center;gap:8px;min-width:0}
+.wf-memo-prepare-note>span{overflow-wrap:anywhere}
+.wf-memo-prepare-note button{flex:none}
+/* Two identical audio controls; word and sentence occupy stable rows.
+   Verification changes ink only: no background, badge, or font weight shift. */
+.wf-memo-map .wf-memo-learn-card{gap:0;min-height:250px;padding:16px 18px}
+.wf-memo-map .wf-memo-learn-word,.wf-memo-learn-sentence{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;min-height:100px}
+.wf-memo-map .wf-memo-learn-word{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr);justify-items:stretch}
+.wf-memo-map .wf-memo-learn-word .wf-memo-learn-audio,.wf-memo-map .wf-memo-learn-sentence .wf-memo-learn-audio{position:relative;inset:auto;align-self:center;width:46px;height:46px;min-width:46px;min-height:46px;border-radius:10px;margin:0;transform:none}
+.wf-memo-map .wf-memo-learn-word strong,.wf-memo-map .wf-memo-learn-word strong[data-spoken=true]{font-weight:700;background:none;box-shadow:none;outline:none;padding:0;border-radius:0;transition:color .18s;text-align:left}
+.wf-memo-map .wf-memo-learn-word p{text-align:right}
+.wf-memo-map .wf-memo-learn-example [data-spoken=true]{background:none;box-shadow:none;font-weight:inherit;padding:0;border-radius:0;color:var(--accent);transition:color .18s}
+.wf-memo-map .wf-memo-learn-example mark{font-weight:inherit;color:var(--accent)}
+.wf-memo-learn-sentence{border-top:1px solid var(--line);opacity:.58;transition:opacity .2s,border-color .2s}
+.wf-memo-learn-sentence[data-active=true]{opacity:1;border-top-color:var(--accent)}
+.wf-memo-map .wf-memo-learn-sentence .wf-memo-learn-example{border:0;padding:0;min-width:0}
+.wf-memo-map .wf-memo-learn-word[data-verified=false]+.wf-memo-learn-sentence[data-active=true]{opacity:1}
+.wf-memo-learn-word[data-verified=true]{opacity:.76}
+.wf-memo-sentence-skeleton{display:block;width:72%;height:10px;border-radius:8px;background:var(--line);animation:wf-memo-sentence-wait 1.8s ease-in-out infinite}
+@keyframes wf-memo-sentence-wait{50%{opacity:.45}}
+.wf-memo-repeat-controls{min-height:54px}
+@media(max-width:760px){.wf-memo-roadmap-metrics{gap:10px}.wf-memo-path-percent{padding-inline-end:10px}.wf-memo-path-percent small{font-size:10px}.wf-memo-map .wf-memo-learn-card{padding:12px;min-height:220px}.wf-memo-map .wf-memo-learn-word,.wf-memo-learn-sentence{gap:8px;min-height:82px}.wf-memo-map .wf-memo-learn-word{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:420px){.wf-memo-roadmap-head{flex-wrap:wrap}.wf-memo-roadmap-metrics{margin-inline-start:auto}.wf-memo-map .wf-memo-learn-word strong,.wf-memo-map .wf-memo-learn-word p{font-size:clamp(16px,5vw,25px)}}
+@media(prefers-reduced-motion:reduce){.wf-memo-sentence-skeleton{animation:none}}

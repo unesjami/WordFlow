@@ -13,3 +13,5 @@ describe('bilingual examples and target highlighting',()=>{
  it('highlights phrases and keeps punctuation',()=>expect(exampleParts('Thank you, buddy!','thank you')).toEqual([{text:'Thank you',highlight:true},{text:', buddy!',highlight:false}]));
  it('preserves text when the target is absent',()=>expect(exampleParts('A young man.','you')).toEqual([{text:'A young man.',highlight:false}]));
 });
+
+it('has offline bilingual sentences for inflected and multiword vocabulary',()=>{expect(localBilingualExample({en:'implementing'})).toEqual({en:'We are implementing a new plan.',fa:'ما یک برنامهٔ جدید را عملی می‌کنیم.'});expect(localBilingualExample({en:'be aware'})?.fa).toBeTruthy();expect(localBilingualExample({en:'investigations'})?.en).toContain('investigations');});
