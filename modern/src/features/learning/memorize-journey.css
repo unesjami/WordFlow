@@ -357,3 +357,58 @@
  .wf-memo-roadmap-nodes li:nth-child(8){--x:72%;--y:11%}
 }
 @media(prefers-reduced-motion:reduce){.wf-memo-roadmap-disc,.wf-memo-roadmap-meter i,.wf-memo-roadmap-line-progress{transition:none!important}}
+
+/* Quiet roadmap motion: breathe in place and let a short highlight travel
+   along the exact existing path. The locked destination never looks unlocked. */
+.wf-memo-roadmap-progress{min-width:0;flex:none;gap:5px}
+.wf-memo-roadmap-progress strong{font-size:clamp(30px,3.5vw,42px);line-height:1.05;color:var(--ink);letter-spacing:-.035em;white-space:nowrap}
+.wf-memo-roadmap-progress strong span{font-size:.52em;font-weight:750;color:var(--ink);letter-spacing:0}
+.wf-memo-roadmap-progress small{font-size:13px;font-weight:600;color:var(--muted)}
+.wf-memo-roadmap-stage-count{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.wf-memo-roadmap-nodes li[data-status=current] .wf-memo-roadmap-disc::before{
+ content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--accent);pointer-events:none;
+ animation:wf-roadmap-breathe 4.8s ease-in-out infinite;
+}
+@keyframes wf-roadmap-breathe{
+ 0%,100%{transform:scale(1);opacity:.18}
+ 50%{transform:scale(1.13);opacity:.48}
+}
+.wf-memo-roadmap-line .wf-memo-roadmap-line-flow{
+ stroke:color-mix(in srgb,var(--accent) 78%,white 22%);stroke-width:3;stroke-linecap:round;
+ stroke-dasharray:7 193;stroke-dashoffset:8;opacity:0;
+ animation:wf-roadmap-flow 12s linear infinite;
+}
+@keyframes wf-roadmap-flow{
+ 0%{stroke-dashoffset:8;opacity:0}
+ 4%{opacity:.55}
+ 35%{opacity:.72}
+ 62%{opacity:.55}
+ 68%,100%{stroke-dashoffset:-100;opacity:0}
+}
+.wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li:last-child .wf-memo-roadmap-disc::after{
+ content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--accent);opacity:0;pointer-events:none;
+ animation:wf-roadmap-arrival 12s ease-out infinite;
+}
+@keyframes wf-roadmap-arrival{
+ 0%,63%{opacity:0;transform:scale(.98)}
+ 68%{opacity:.45;transform:scale(1.04)}
+ 78%,100%{opacity:0;transform:scale(1.24)}
+}
+@media(max-width:900px){
+ .wf-memo-roadmap-canvas{width:100%}
+ .wf-memo-roadmap-progress strong{font-size:clamp(24px,5vw,34px)}
+ .wf-memo-roadmap-progress small{font-size:11px}
+ .wf-memo-roadmap-footer{flex-wrap:wrap;gap:10px}
+ .wf-memo-roadmap-stage-count{margin-inline-start:0}
+}
+@media(max-width:380px){
+ .wf-memo-roadmap-head{gap:8px}
+ .wf-memo-roadmap-head h2{font-size:19px}
+ .wf-memo-roadmap-head p{font-size:11px}
+ .wf-memo-roadmap-progress small{white-space:normal;max-width:100px}
+}
+@media(prefers-reduced-motion:reduce){
+ .wf-memo-roadmap-nodes li[data-status=current] .wf-memo-roadmap-disc::before,
+ .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li:last-child .wf-memo-roadmap-disc::after{animation:none;opacity:0}
+ .wf-memo-roadmap-line .wf-memo-roadmap-line-flow{display:none;animation:none}
+}
