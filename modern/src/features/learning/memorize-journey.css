@@ -240,3 +240,57 @@
 .wf-memo-heard{max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:12px;color:var(--muted);line-height:1.45;margin-top:6px}
 .wf-memo-repeat-controls{align-content:center;gap:2px}
 @media(prefers-reduced-motion:reduce){.wf-memo-learn-example [data-spoken=true],.wf-memo-learn-word strong[data-spoken=true]{transition:none}}
+
+/* Every active lesson stage shares the same outer frame. Only the content
+   inside the frame scrolls when it exceeds the available height. */
+.wf-page.wf-memorize-page>.wf-memo-map:not([data-phase=plan]){
+ --wf-lesson-width:760px;
+ --wf-lesson-height:clamp(460px,calc(100vh - 198px),600px);
+ --wf-lesson-height:clamp(460px,calc(100dvh - 198px),600px);
+}
+.wf-memo-map>.wf-memo-stage-frame{
+ box-sizing:border-box;display:flex;flex-direction:column;flex:none;
+ width:100%;max-width:var(--wf-lesson-width);height:var(--wf-lesson-height);
+ min-height:0;max-height:none;margin:0 auto;padding:16px 20px 18px;
+ border-radius:18px;gap:12px;overflow:hidden;
+}
+.wf-memo-map>.wf-memo-stage-frame>.wf-memo-session-top{flex:none;min-height:32px}
+.wf-memo-map>.wf-memo-stage-frame>.wf-memo-progress{flex:none;height:9px}
+.wf-memo-stage-frame>.wf-memo-stage-body,
+.wf-memo-stage-frame>.wf-memo-learn-content{
+ flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior-y:contain;
+ scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:8px;
+}
+.wf-memo-stage-frame>.wf-memo-learn-content{
+ display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+}
+.wf-memo-stage-frame>.wf-memo-learn-content>*{flex:none;max-width:100%}
+.wf-memo-stage-frame>.wf-memo-learn-actions{flex:none;margin-top:0}
+.wf-memo-recall-body{display:flex;flex-direction:column;gap:12px;padding:0 1px 1px}
+.wf-memo-recall-body>.wf-memo-instruction{flex:none}
+.wf-memo-map .wf-memo-recall-body>.wf-memo-card{flex:1 0 auto;min-height:144px;padding:16px;align-content:center}
+.wf-memo-recall-body>:is(.wf-memo-answer,.wf-memo-feedback){flex:none;margin-top:auto}
+.wf-memo-guided-body{display:flex;flex-direction:column}
+.wf-memo-stage-frame.wf-guided-stage>h2{flex:none;line-height:1.3}
+.wf-memo-guided-body>.wf-memo-exercise{display:flex;flex-direction:column;flex:1 0 auto;min-height:0;gap:12px;padding:0 1px 1px}
+.wf-memo-guided-body>.wf-memo-exercise>*{flex:none}
+.wf-memo-guided-body>.wf-memo-exercise>button.wf-memo-primary{margin-top:auto;align-self:stretch}
+.wf-memo-guided-body>.wf-memo-exercise>form{margin-top:auto}
+.wf-memo-guided-body>.wf-memo-exercise>form>button.wf-memo-primary{width:100%}
+.wf-memo-guided-body>.wf-memo-exercise>form:has(+.wf-memo-exercise-feedback){margin-top:0}
+.wf-memo-result-body{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;text-align:center;padding:12px 1px}
+.wf-memo-result-body>*{flex:none;max-width:100%}
+.wf-memo-stage-frame.wf-memo-result>.wf-memo-primary{flex:none;align-self:center;min-width:140px}
+@media(max-width:760px){
+ .wf-page.wf-memorize-page>.wf-memo-map:not([data-phase=plan]){
+  --wf-lesson-height:clamp(420px,calc(100vh - 154px),600px);
+  --wf-lesson-height:clamp(420px,calc(100dvh - 154px),600px);
+ }
+ .wf-memo-map>.wf-memo-stage-frame{padding:12px;gap:9px;border-radius:16px}
+ .wf-memo-stage-frame>.wf-memo-learn-content{padding:6px 0;gap:10px}
+ .wf-memo-recall-body{gap:9px}
+ .wf-memo-map .wf-memo-recall-body>.wf-memo-card{min-height:130px;padding:12px}
+}
+@media(max-height:580px){
+ .wf-memo-stage-frame>.wf-memo-learn-content,.wf-memo-result-body{justify-content:flex-start}
+}
