@@ -9,8 +9,8 @@ let audio:HTMLAudioElement|null=null;let lookup:AbortController|null=null;const 
 let request=0;let pendingText='';let cancelSettlesAt=0;let canceledEngine:SpeechSynthesis|null=null;let timer:ReturnType<typeof setTimeout>|undefined;let active:SpeechSynthesisUtterance|null=null;
 const quality=/natural|neural|premium|enhanced|google.*english/i;
 const unwanted=/compact|espeak|robot|microsoft david|microsoft mark|google uk english male/i;
-export function preferredVoices(voices:SpeechSynthesisVoice[]){
- return voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>score(b)-score(a));
+export function preferredVoices(voices:SpeechSynthesisVoice[],language:'en'|'fa'='en'){
+ return voices.filter(v=>(language==='en'?/^en(?:[-_]|$)/i:/^fa(?:[-_]|$)/i).test(v.lang)).sort((a,b)=>language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000+score(b)-score(a):score(b)-score(a));
 }
 function score(v:SpeechSynthesisVoice){return (/natural|neural/i.test(v.name)?200:0)+(quality.test(v.name)?80:0)+(unwanted.test(v.name)?-60:0)+(/^en[-_]us$/i.test(v.lang)?40:0)+(/google/i.test(v.name)?20:0);}
 function cancelPlayback():boolean{
@@ -53,17 +53,21 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
  return [...result];
 }
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null,preferRecorded=false){
+ speakText(text,onError,key,preferRecorded,'en');
+}
+function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void){
+
  const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
  // A second tap while the same word is starting must not reset its engine.
  if(phase==='loading'&&owner===key&&pendingText===value)return;
  const canceled=cancelPlayback();const id=request;pendingText=value;publish('loading',key);
  const browserEngine=typeof window!=='undefined'?window.speechSynthesis:undefined;
- const fail=()=>{if(id!==request)return;stopSpeech();onError('Audio temporarily unavailable');};
+ const fail=()=>{if(id!==request)return;stopSpeech();onError(language==='fa'?'Persian audio unavailable on this device.':'Audio temporarily unavailable');};
  let browserTried=false,recordedTried=false;
  const requestDeadline=Date.now()+18000;
  const recorded=async()=>{
   if(id!==request)return;
-  if(recordedTried){fail();return;}recordedTried=true;
+  if(recordedTried||language==='fa'){fail();return;}recordedTried=true;
   if(!/^[a-z]+(?:['’-][a-z]+)*$/i.test(value)){if(!browserTried)browser();else fail();return;}
   const deadline=Date.now()+7000;
   publish('loading',key);const controller=new AbortController();lookup=controller;
@@ -82,7 +86,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    let started=false;
    const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
    player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
-   player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);}};
+   player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);onComplete?.();}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
    try{void Promise.resolve(player.play()).catch(fallback);}catch{fallback();}
   };playNext();
@@ -94,21 +98,23 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
   if(!browserEngine||typeof SpeechSynthesisUtterance==='undefined'){fallbackRecorded();return;}
   const synth:SpeechSynthesis=browserEngine;
   try{if(synth.paused)synth.resume();}catch{}
-  let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices());}catch{}
-  const remembered=successfulVoice.get(value);
+  let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices(),language);}catch{}
+  // Never pronounce Persian using an unrelated English fallback voice.
+  if(language==='fa'&&!voices.length){fail();return;}
+  const remembered=successfulVoice.get(language==='en'?value:'fa:'+value);
   // Prefer natural voices; reuse a previously successful voice among equally ranked choices.
-  voices.sort((a,b)=>(preferRecorded?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(preferRecorded?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
-  const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),undefined];
+  const choices:(SpeechSynthesisVoice|undefined)[]=[...primary,...(localFallback?[localFallback]:[]),...(language==='en'?[undefined]:[])];
   let index=0;
   const attempted=new Set<string>();
   const retriedCold=new Set<string>();
   // If the catalogue was cold, include newly discovered voices on retry.
   const refreshChoices=()=>{
    try{
-    const discovered=preferredVoices(synth.getVoices()).filter(v=>!attempted.has(v.voiceURI)&&!choices.slice(index).some(c=>c?.voiceURI===v.voiceURI));
+    const discovered=preferredVoices(synth.getVoices(),language).filter(v=>!attempted.has(v.voiceURI)&&!choices.slice(index).some(c=>c?.voiceURI===v.voiceURI));
     if(discovered.length)choices.splice(index,0,...discovered.slice(0,3));
    }catch{}
   };
@@ -121,7 +127,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    try{utterance=new SpeechSynthesisUtterance(value);}catch{fallbackRecorded();return;}
    const voiceKey=voice?.voiceURI??'implicit-English';
    if(voice)attempted.add(voice.voiceURI);
-   utterance.lang=voice?.lang||'en-US';if(voice)utterance.voice=voice;
+   utterance.lang=voice?.lang||(language==='fa'?'fa-IR':'en-US');if(voice)utterance.voice=voice;
    utterance.rate=.96;utterance.pitch=1;utterance.volume=1;active=utterance;
    const current=()=>id===request&&active===utterance;
    // Never replay an utterance that already produced speech. Only recover
@@ -129,7 +135,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    let started=false;
    const fallback=(retryCold=false)=>{
     if(!current())return;
-    if(started){stopSpeech();return;}
+    if(started){if(onComplete)fail();else stopSpeech();return;}
     // A cold engine may acknowledge a request without producing audio.
     // Retry the same voice once before trying a different one.
     if(retryCold&&!retriedCold.has(voiceKey)){
@@ -146,10 +152,10 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
    let playbackStartedAt=0,idleSince:number|null=null;
    const complete=()=>{
     if(!current())return;
-    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(value,voice.voiceURI);}
+    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(language==='en'?value:'fa:'+value,voice.voiceURI);}
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onboundary=null;utterance.onend=null;utterance.onerror=null;
-    publish('idle',null);
+    publish('idle',null);onComplete?.();
    };
    // Some engines fail to deliver an end event. Reconcile the native state
    // so the button is never left stuck on the previous pronunciation.
@@ -160,7 +166,7 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
      idleSince??=now;
      if(now-idleSince>=350){complete();return;}
     }else idleSince=null;
-    if(now-playbackStartedAt>=Math.min(90000,Math.max(12000,value.length*180))){stopSpeech();return;}
+    if(now-playbackStartedAt>=Math.min(90000,Math.max(12000,value.length*180))){if(onComplete)fail();else stopSpeech();return;}
     timer=setTimeout(watchPlayback,200);
    };
    const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
@@ -199,4 +205,13 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
  // cancel can discard the new utterance along with the old one.
  const wait=canceled?120:canceledEngine===browserEngine?Math.max(0,Math.min(120,cancelSettlesAt-Date.now())):0;
  if(wait)timer=setTimeout(begin,wait);else begin();
+}
+
+/** Start in the user's navigation click; speak English, then its Persian meaning.
+ * Explicit cancellation invalidates callbacks, so the previous card cannot
+ * start another voice after the learner moves to the next card. */
+export function speakLesson(en:string,fa:string,onError:(message:string)=>void,key:string){
+ stopSpeech();
+ const next=()=>{if(fa.trim())speakText(fa,onError,key,false,'fa',()=>{});};
+ if(en.trim())speakText(en,message=>{onError(message);next();},key,false,'en',next);else next();
 }

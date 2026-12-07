@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,speakEnglish,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
+import {preferredVoices,speakEnglish,speakLesson,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -329,5 +329,28 @@ describe('recorded-first pronunciation for visible controls',()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:false}));
   speakEnglish('unrecordedword',vi.fn(),'learn',true);
   await vi.waitFor(()=>expect(speak).toHaveBeenCalledTimes(1));expect(speak.mock.calls[0][0].voice).toBe(local);
+ });
+});
+
+describe('bilingual lesson playback',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class Utterance{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const spoken:Utterance[]=[];
+  const synth={getVoices:()=>[voice('English','en-US'),voice('Persian','fa-IR'),voice('Dari','fa-AF')],speak:(u:Utterance)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',Utterance);
+  return {spoken,synth};
+ }
+ it('speaks English first and then prefers Dari when available',()=>{
+  const {spoken}=setup();const error=vi.fn();speakLesson('you','شما',error,'lesson');
+  expect(spoken.map(u=>u.text)).toEqual(['you']);spoken[0].onstart?.();spoken[0].onend?.();vi.advanceTimersByTime(120);
+  expect(spoken.map(u=>[u.text,u.lang])).toEqual([['you','en-US'],['شما','fa-AF']]);spoken[1].onstart?.();spoken[1].onend?.();expect(error).not.toHaveBeenCalled();
+ });
+ it('does not start the old meaning after moving away',()=>{
+  const {spoken}=setup();speakLesson('you','شما',vi.fn(),'lesson');spoken[0].onstart?.();const old=spoken[0].onend;stopSpeech();old?.();vi.advanceTimersByTime(1000);expect(spoken).toHaveLength(1);
+ });
+ it('reports missing Persian voice rather than speaking with an English voice',()=>{
+  const {spoken,synth}=setup();synth.getVoices=()=>[voice('English','en-US')];const error=vi.fn();speakLesson('you','شما',error,'lesson');spoken[0].onstart?.();spoken[0].onend?.();vi.advanceTimersByTime(120);expect(spoken).toHaveLength(1);expect(error).toHaveBeenCalledWith('Persian audio unavailable on this device.');
  });
 });
