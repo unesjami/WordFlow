@@ -1963,4 +1963,12 @@ html[data-wf-keyboard=open] .wf-live-language-bar{
 .wf-live-spelling-note{margin:0;min-width:0;font-size:.8125rem;line-height:1.5;color:light-dark(#9a2828,#ffb0aa);overflow-wrap:anywhere}
 
 /* WordFlow's identity is independent of the selected interface theme. */
-.wf-sidebar-brand img,.wf-mobile-brand,.wf-auth-brand img,#wf-font-gate img{border-radius:50%;object-fit:contain;filter:none;flex-shrink:0}
+.wf-sidebar-brand img,.wf-mobile-brand,.wf-auth-brand img,#wf-font-gate img{border-radius:0;object-fit:contain;filter:none;flex-shrink:0;background:transparent}
+/* The rail stays dark in every accent; the mobile header follows the page's
+   light/dark scheme. Only the mark changes tone, never the primary brand. */
+.wf-sidebar-brand img{filter:invert(1)}
+.wf-mobile-brand{filter:none}
+html[data-theme=dark] .wf-mobile-brand{filter:invert(1)}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) .wf-mobile-brand{filter:invert(1)}}
+@media(forced-colors:active) and (prefers-color-scheme:light){.wf-sidebar-brand img,.wf-mobile-brand{filter:none}}
+@media(forced-colors:active) and (prefers-color-scheme:dark){.wf-sidebar-brand img,.wf-mobile-brand{filter:invert(1)}}
