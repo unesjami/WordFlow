@@ -74,7 +74,7 @@ body.dark-mode .wf-setting-mark{color:#8cdbcb;background:#24443f}body.dark-mode 
 </style>
   <script>(()=>{let mode='system';try{mode=localStorage.getItem('wf-appearance')||'system';}catch{}const dark=mode==='dark'||(mode!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.style.background=dark?'#111817':'#f7f8fa';document.documentElement.style.colorScheme=dark?'dark':'light';})();</script>
   <noscript><style>html.wf-booting body{visibility:visible}</style></noscript>
-  <link id="wf-favicon" rel="icon" type="image/svg+xml" sizes="any" href="./wordflow-icon-mono-v2.svg"><script>(function installFavicon(win,doc){
+  <link id="wf-favicon" rel="icon" type="image/svg+xml" sizes="any" href="./wordflow-favicon-auto-v4.svg"><script>(function installFavicon(win,doc){
  const root=doc.documentElement,media=win.matchMedia('(prefers-color-scheme: dark)');
  let last='';
  function update(){
@@ -83,7 +83,7 @@ body.dark-mode .wf-setting-mark{color:#8cdbcb;background:#24443f}body.dark-mode 
    try{mode=win.localStorage.getItem('wf-appearance')||'system';}catch{mode='system';}
   }
   const dark=mode==='dark'||(mode!=='light'&&media.matches);
-  const path=dark?'./wordflow-favicon-dark-v3.svg':'./wordflow-favicon-light-v3.svg';
+  const path=dark?'./wordflow-favicon-dark-v4.svg':'./wordflow-favicon-light-v4.svg';
   if(path===last)return;
   const previous=doc.getElementById('wf-favicon');
   if(!previous)return;

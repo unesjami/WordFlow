@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-wf-fonts="pending"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#146464"><link rel="manifest" href="./manifest.webmanifest"><link id="wf-favicon" rel="icon" type="image/svg+xml" sizes="any" href="./wordflow-icon-mono-v2.svg"><script>(function installFavicon(win,doc){
+<!doctype html><html lang="en" data-wf-fonts="pending"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#146464"><link rel="manifest" href="./manifest.webmanifest"><link id="wf-favicon" rel="icon" type="image/svg+xml" sizes="any" href="./wordflow-favicon-auto-v4.svg"><script>(function installFavicon(win,doc){
  const root=doc.documentElement,media=win.matchMedia('(prefers-color-scheme: dark)');
  let last='';
  function update(){
@@ -7,7 +7,7 @@
    try{mode=win.localStorage.getItem('wf-appearance')||'system';}catch{mode='system';}
   }
   const dark=mode==='dark'||(mode!=='light'&&media.matches);
-  const path=dark?'./wordflow-favicon-dark-v3.svg':'./wordflow-favicon-light-v3.svg';
+  const path=dark?'./wordflow-favicon-dark-v4.svg':'./wordflow-favicon-light-v4.svg';
   if(path===last)return;
   const previous=doc.getElementById('wf-favicon');
   if(!previous)return;
