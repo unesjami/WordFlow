@@ -11,3 +11,14 @@ export function pageSlice<T>(items:readonly T[],page:number,size:number){
  const current=Math.max(0,Math.min(pages-1,Math.floor(page)));
  return {items:items.slice(current*limit,(current+1)*limit),page:current,pages};
 }
+
+// The first screen lists every saved word, with due items first. A single
+// continuous collection replaces viewport-dependent pagination.
+export function practicePool(words:readonly Word[],ready:readonly Word[],showAll:boolean):Word[]{
+ const available=new Set(words),due=ready.filter(word=>available.has(word)),dueSet=new Set(due);
+ return showAll?[...due,...words.filter(word=>!dueSet.has(word))]:due;
+}
+export function recommendedSelection(pool:readonly Word[],ready:readonly Word[]):Set<Word>{
+ const due=new Set(ready),eligible=pool.filter(word=>due.has(word));
+ return defaultSelection(eligible.length?eligible:pool);
+}

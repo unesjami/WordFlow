@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {readyItems,defaultSelection,selectedItems} from './session';
+import {readyItems,defaultSelection,selectedItems,practicePool,recommendedSelection} from './session';
 import {rate} from './model';
 import type {Word} from '../../domain';
 const make=(timestamp:number):Word=>({en:'word '+timestamp,fa:'معنی',timestamp,kept:false});
@@ -19,4 +19,11 @@ describe('single-screen word selector',()=>{
   expect(pageSlice([1,2,3],9,2)).toEqual({items:[3],page:1,pages:2});
   expect(pageSlice([],5,0)).toEqual({items:[],page:0,pages:1});
  });
+});
+
+describe('continuous practice collection',()=>{
+ it('shows all saved words once, with due words first',()=>{const words=Array.from({length:49},(_,i)=>make(i));const due=[words[6],words[2]];const pool=practicePool(words,due,true);expect(pool).toHaveLength(49);expect(new Set(pool).size).toBe(49);expect(pool.slice(0,2)).toEqual(due);});
+ it('keeps the optional due filter and excludes removed words',()=>{const a=make(1),b=make(2);expect(practicePool([b],[a,b],false)).toEqual([b]);});
+ it('selects only due words when fewer than ten are due',()=>{const words=Array.from({length:15},(_,i)=>make(i));expect([...recommendedSelection(words,[words[3],words[5]])]).toEqual([words[3],words[5]]);});
+ it('offers a ten-word refresher when caught up',()=>{const words=Array.from({length:15},(_,i)=>make(i));expect([...recommendedSelection(words,[])]).toEqual(words.slice(0,10));});
 });
