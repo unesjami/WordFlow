@@ -1,9 +1,10 @@
 import type {Word,Review} from '../../domain';
 import type {Mode} from './model';
+import type {StudyStep} from './learnRecognition';
 export type LessonPhase='plan'|'study'|'recall'|'exercise'|'result';
 export type Score={right:number;total:number};
 type PendingReview={known:boolean;review:Review};
-export type LessonCheckpoint={id:string;phase:Exclude<LessonPhase,'plan'>;queue:Word[];index:number;answer:string;revealed:boolean;reverse:boolean;remembered:number;missed:number;exerciseIndex:number;exerciseScores:Score[];lastFeedback:'remembered'|'review'|null;pending?:PendingReview};
+export type LessonCheckpoint={id:string;phase:Exclude<LessonPhase,'plan'>;queue:Word[];index:number;answer:string;revealed:boolean;reverse:boolean;remembered:number;missed:number;exerciseIndex:number;exerciseScores:Score[];lastFeedback:'remembered'|'review'|null;pending?:PendingReview;studyStep?:StudyStep};
 export type ExerciseCheckpoint={mode:Mode;queue:Word[];index:number;right:number;answer:string;feedback:boolean|null;options:string[]};
 export const lessonKey=(userId:string)=>'wf-memorize-session:'+userId;
 export const exerciseKey=(userId:string)=>'wf-memorize-exercise:'+userId;
@@ -26,6 +27,7 @@ export function decodeLesson(raw:string|null,words:readonly Word[]):LessonCheckp
   const queue=resolveQueue(value.queue,words);
   if(!queue?.length||!integer(value.index,0,queue.length-1)||typeof value.answer!=='string'||typeof value.revealed!=='boolean'||typeof value.reverse!=='boolean'||!integer(value.remembered,0,queue.length)||!integer(value.missed,0,queue.length-value.remembered)||!integer(value.exerciseIndex,0,3)||!Array.isArray(value.exerciseScores)||value.exerciseScores.length>4||!value.exerciseScores.every(score)||!(value.lastFeedback===null||value.lastFeedback==='remembered'||value.lastFeedback==='review'))return null;
   const state:LessonCheckpoint={id:value.id,phase:value.phase as LessonCheckpoint['phase'],queue,index:value.index,answer:value.answer,revealed:value.revealed,reverse:value.reverse,remembered:value.remembered,missed:value.missed,exerciseIndex:value.exerciseIndex,exerciseScores:value.exerciseScores,lastFeedback:value.lastFeedback};
+  if(value.studyStep==='word'||value.studyStep==='sentence'||value.studyStep==='complete')state.studyStep=value.studyStep;
   // A refresh may interrupt the await after the review was already committed
   // to the local vocabulary store. Reconcile against that durable review.
   if(state.phase==='recall'&&record(value.pending)&&typeof value.pending.known==='boolean'&&review(value.pending.review)){

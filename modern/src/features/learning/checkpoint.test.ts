@@ -18,3 +18,5 @@ describe('guided exercise checkpoints',()=>{
  it('rejects older lessons and unrelated stages',()=>{const raw=encodeExercise('lesson',0,state);expect(decodeExercise(raw,'other',0,'choice',[one,two])).toBeNull();expect(decodeExercise(raw,'lesson',1,'typing',[one,two])).toBeNull();});
  it('restores completed exercise before Continue without asking again',()=>{const complete={...state,index:2,feedback:null,answer:'',options:[]};expect(decodeExercise(encodeExercise('lesson',0,complete),'lesson',0,'choice',[one,two])).toEqual(complete);});
 });
+
+it('restores the verified word and sentence stage without restarting the word',()=>{const state={...base,studyStep:'sentence' as const};expect(decodeLesson(encodeLesson(state),[one,two])?.studyStep).toBe('sentence');});

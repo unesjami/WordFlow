@@ -233,3 +233,9 @@ export function speakLesson(en:string,fa:string,onError:(message:string)=>void,k
  }
  advance();
 }
+
+/** A single audible segment for Listen & Repeat. Completion means playback
+ * finished, not merely that the browser queued a request. */
+export function speakLearningText(text:string,onComplete:()=>void,onUnavailable:()=>void,key:string){
+ speakText(text,()=>onUnavailable(),key,false,'en',onComplete);
+}

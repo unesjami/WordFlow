@@ -1,12 +1,13 @@
 import {lazy,Suspense,useMemo,useRef,useState,useEffect,useLayoutEffect,useSyncExternalStore} from 'react';
-import {ArrowRight,ArrowLeft,Check,Eye,Trophy,RefreshCw,BookOpen,Brain,Layers,Sparkles,ListChecks,Keyboard,Headphones,TextCursorInput,Volume2} from 'lucide-react';
+import {ArrowRight,ArrowLeft,Check,Eye,Trophy,RefreshCw,BookOpen,Brain,Layers,Sparkles,ListChecks,Keyboard,Headphones,TextCursorInput,Volume2,Mic} from 'lucide-react';
 import type {Word,Review} from '../../domain';
 import {normalizeAnswer,rate,guidedModes} from './model';
 import {readyItems,practicePool,recommendedSelection,selectedItems} from './session';
 import {PronounceButton} from './PronounceButton';
-import {stopSpeech,speakLesson,getSpeechState,subscribeSpeech,stopSpeechForOwner} from '../../services/speech';
+import {stopSpeech,speakLearningText,getSpeechState,subscribeSpeech,stopSpeechForOwner} from '../../services/speech';
 import {localBilingualExample,fetchBilingualExample,exampleParts,type LessonExample} from './lessonExample';
 import {readLesson,saveLesson,type LessonCheckpoint,type LessonPhase} from './checkpoint';
+import {useLearnRecognition,type StudyStep} from './learnRecognition';
 import './memorize-journey.css';
 const lessonAudioOwner='wf-memo-lesson';
 function LearnExample({word,example,loading}:{word:Word;example?:LessonExample;loading:boolean}){
@@ -40,17 +41,27 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  const [saving,setSaving]=useState(false);
  const [lastFeedback,setLastFeedback]=useState<'remembered'|'review'|null>(restored?.lastFeedback??null);
  const [saveError,setSaveError]=useState('');
- const checkpoint:LessonCheckpoint|null=phase==='plan'||!sessionId||!queue.length?null:{id:sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback};
+ const [studyStep,setStudyStep]=useState<StudyStep>(restored?.studyStep??'word');
+ const checkpoint:LessonCheckpoint|null=phase==='plan'||!sessionId||!queue.length?null:{id:sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback,studyStep};
  const pendingReview=useRef<LessonCheckpoint['pending']>(undefined);
- useLayoutEffect(()=>{saveLesson(userId,checkpoint?{...checkpoint,pending:pendingReview.current}:null);},[userId,sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback]);
- const [lessonAudioError,setLessonAudioError]=useState('');
+ useLayoutEffect(()=>{saveLesson(userId,checkpoint?{...checkpoint,pending:pendingReview.current}:null);},[userId,sessionId,phase,queue,index,answer,revealed,reverse,remembered,missed,exerciseIndex,exerciseScores,lastFeedback,studyStep]);
+ const [audioReady,setAudioReady]=useState<'waiting'|'ready'|'retry'>('waiting');
+ const speechAttempt=useRef(0),played=useRef('');
+ const mic=useLearnRecognition();
  const speech=useSyncExternalStore(subscribeSpeech,getSpeechState);
  const lessonAudio=speech.owner===lessonAudioOwner?speech.phase:'idle';
  const lessonExampleRef=useRef<{word:Word;example?:LessonExample}|null>(null);
  const [lessonExample,setLessonExample]=useState<LessonExample|undefined>();
  const [exampleLoading,setExampleLoading]=useState(false);
- function playStudy(word:Word){setLessonAudioError('');speakLesson(word.en,word.fa,message=>setLessonAudioError(previous=>previous?previous+' '+message:message),lessonAudioOwner,()=>lessonExampleRef.current?.word===word?lessonExampleRef.current.example:localBilingualExample(word));}
- useEffect(()=>()=>stopSpeechForOwner(lessonAudioOwner),[]);
+ function stopStudy(){speechAttempt.current++;played.current='';mic.cancel();stopSpeechForOwner(lessonAudioOwner);}
+ function playStudy(word:Word,step:'word'|'sentence'='word',example?:LessonExample){
+  const target=step==='word'?word.en:example?.en;
+  if(!target)return;
+  mic.cancel();const attempt=++speechAttempt.current;played.current=JSON.stringify([word.timestamp,word.en,word.fa,step,target]);setAudioReady('waiting');
+  stopSpeechForOwner(lessonAudioOwner);
+  speakLearningText(target,()=>{if(speechAttempt.current===attempt)setAudioReady('ready');},()=>{if(speechAttempt.current===attempt)setAudioReady('retry');},lessonAudioOwner);
+ }
+ useEffect(()=>()=>{speechAttempt.current++;played.current='';stopSpeechForOwner(lessonAudioOwner);},[]);
  const lock=useRef(false),mounted=useRef(true),root=useRef<HTMLDivElement>(null);
  const rowKeys=useRef(new WeakMap<Word,string>()),rowSequence=useRef(0);
  function rowKey(word:Word){let key=rowKeys.current.get(word);if(!key){key='memo-'+(++rowSequence.current);rowKeys.current.set(word,key);}return key;}
@@ -65,15 +76,39 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
   void fetchBilingualExample(word,controller.signal).then(value=>{if(!controller.signal.aborted){lessonExampleRef.current={word,example:value??local};setLessonExample(value??local);setExampleLoading(false);}}).finally(()=>clearTimeout(timeout));
   return()=>{clearTimeout(timeout);controller.abort();};
  },[phase,item]);
+ const currentExample=item?(lessonExampleRef.current?.word===item?lessonExample:localBilingualExample(item)):undefined;
+ const currentExampleLoading=!!item&&(lessonExampleRef.current?.word===item?exampleLoading:!currentExample?.fa);
+ const spokenTarget=studyStep==='word'?item?.en:currentExample?.en;
+ // Initial navigation starts speech in the user's click. This effect covers
+ // restored sessions and newly resolved example sentences only.
+ useEffect(()=>{
+  if(phase!=='study'||!item||studyStep==='complete'||!spokenTarget)return;
+  const key=JSON.stringify([item.timestamp,item.en,item.fa,studyStep,spokenTarget]);
+  if(played.current!==key)playStudy(item,studyStep,currentExample);
+ },[phase,item,studyStep,spokenTarget]);
+ function confirmSpoken(){
+  if(studyStep==='word'){stopStudy();setAudioReady('waiting');setStudyStep('sentence');if(item&&currentExample?.en)playStudy(item,'sentence',currentExample);}
+  else if(studyStep==='sentence'){stopStudy();setStudyStep('complete');}
+ }
+ function listenForRepeat(){
+  if(studyStep==='complete'||!spokenTarget||lessonAudio!=='idle'||audioReady==='waiting')return;
+  if(mic.phase==='starting'||mic.phase==='listening'){mic.cancel();return;}
+  mic.start(studyStep,spokenTarget,confirmSpoken);
+ }
+ useEffect(()=>{
+  if(phase!=='study'||studyStep!=='complete')return;
+  const timer=setTimeout(()=>nextStudy(),850);
+  return()=>clearTimeout(timer);
+ },[phase,studyStep,index]);
  const expected=item?(reverse?item.en:item.fa):'';
  const prompt=item?(reverse?item.fa:item.en):'';
  const matches=answer.trim()!==''&&normalizeAnswer(answer)===normalizeAnswer(expected);
  function toggle(word:Word){setCustom(previous=>{const next=new Set(previous??recommended);if(next.has(word))next.delete(word);else next.add(word);return next;});}
- function start(next:'study'|'recall'){if(!chosen.length||disabled)return;stopSpeech();pendingReview.current=undefined;setSessionId(typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setPhase(next);if(next==='study')playStudy(chosen[0]);}
- function back(){if(lock.current)return;stopSpeech();pendingReview.current=undefined;saveLesson(userId,null);setCustom(null);setLastFeedback(null);setPhase('plan');setSaveError('');}
- function beginRecall(){stopSpeech();setIndex(0);setAnswer('');setRevealed(false);setPhase('recall');}
- function nextStudy(){stopSpeech();if(index+1>=queue.length)beginRecall();else{setIndex(index+1);playStudy(queue[index+1]);}}
- function previousStudy(){if(index===0)return;stopSpeech();setIndex(index-1);playStudy(queue[index-1]);}
+ function start(next:'study'|'recall'){if(!chosen.length||disabled)return;stopStudy();stopSpeech();setStudyStep('word');setAudioReady('waiting');pendingReview.current=undefined;setSessionId(typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setPhase(next);if(next==='study')playStudy(chosen[0]);}
+ function back(){if(lock.current)return;stopStudy();stopSpeech();pendingReview.current=undefined;saveLesson(userId,null);setCustom(null);setLastFeedback(null);setPhase('plan');setSaveError('');}
+ function beginRecall(){stopStudy();stopSpeech();setIndex(0);setAnswer('');setRevealed(false);setPhase('recall');}
+ function nextStudy(){stopStudy();stopSpeech();setStudyStep('word');setAudioReady('waiting');if(index+1>=queue.length)beginRecall();else{setIndex(index+1);playStudy(queue[index+1]);}}
+ function previousStudy(){if(index===0)return;stopStudy();stopSpeech();setStudyStep('word');setAudioReady('waiting');setIndex(index-1);playStudy(queue[index-1]);}
  async function submit(known:boolean){
   if(!item||!revealed||lock.current||disabled)return;
   lock.current=true;setSaving(true);setSaveError('');
@@ -116,14 +151,16 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
   <div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Prepare</button><span>Word {index+1} of {queue.length}</span></div>
   <div className="wf-memo-progress" role="progressbar" aria-label="Study progress" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={queue.length}><span style={{width:(index+1)/queue.length*100+'%'}}/></div>
   <div className="wf-memo-learn-content">
-   <div className="wf-memo-instruction"><h2>Listen and repeat</h2><p>Say the word aloud, then read the example.</p></div>
+   <div className="wf-memo-instruction"><h2>{studyStep==='complete'?'Nice work!':studyStep==='sentence'?'Listen and repeat the sentence':'Listen and repeat the word'}</h2><p>{studyStep==='complete'?'Moving to the next word…':lessonAudio!=='idle'?'Listen carefully.':mic.phase==='listening'?'Speak clearly now.':mic.phase==='retry'?'Try saying it again.':mic.phase==='unavailable'||!mic.supported?'You can continue without voice verification.':'Tap the microphone to repeat.'}</p></div>
    <div key={'learn-'+index} className="wf-memo-card wf-memo-animated-card wf-memo-learn-card">
-    <div className="wf-memo-learn-word"><strong lang="en" dir="auto">{item.en}</strong><button type="button" className="wf-action wf-memo-learn-audio" data-phase={lessonAudio} aria-busy={lessonAudio==='loading'} aria-label={lessonAudio==='idle'?'Replay lesson audio':lessonAudio==='loading'?'Loading lesson audio. Press to stop':'Stop lesson audio'} title={lessonAudio==='idle'?'Replay lesson audio':lessonAudio==='loading'?'Loading audio':'Stop audio'} onClick={()=>{if(lessonAudio!=='idle')stopSpeechForOwner(lessonAudioOwner);else playStudy(item);}}><Volume2 size={26}/>{lessonAudio==='loading'&&<span className="wf-memo-audio-ring" aria-hidden="true"/>}</button><p lang="fa-AF" dir="rtl">{item.fa}</p></div>
-    <LearnExample word={item} example={lessonExampleRef.current?.word===item?lessonExample:localBilingualExample(item)} loading={lessonExampleRef.current?.word===item?exampleLoading:true}/>
+    <div className="wf-memo-learn-word" data-verified={studyStep!=='word'}><strong lang="en" dir="auto">{item.en}{studyStep!=='word'&&<Check className="wf-memo-verified" size={18} aria-label="Word verified"/>}</strong><button type="button" className="wf-action wf-memo-learn-audio" data-phase={lessonAudio} data-retry={audioReady==='retry'} disabled={studyStep==='complete'||!spokenTarget} aria-busy={lessonAudio==='loading'} aria-label={lessonAudio==='idle'?(audioReady==='retry'?'Retry audio':'Replay audio'):'Stop audio'} title={lessonAudio==='idle'?(audioReady==='retry'?'Retry audio':'Replay audio'):'Stop audio'} onClick={()=>{if(studyStep==='complete')return;if(lessonAudio!=='idle'){stopStudy();setAudioReady('retry');}else playStudy(item,studyStep,currentExample);}}><Volume2 size={25}/>{lessonAudio==='loading'&&<span className="wf-memo-audio-dots" aria-hidden="true"><i/><i/><i/></span>}</button><p lang="fa-AF" dir="rtl">{item.fa}</p></div>
+    <div className="wf-memo-learn-sentence" data-active={studyStep==='sentence'}><LearnExample word={item} example={currentExample} loading={currentExampleLoading}/></div>
    </div>
-   {lessonAudioError&&<p className="wf-memo-lesson-audio-note" role="status">{lessonAudioError}</p>}
+   <div className="wf-memo-repeat-controls" aria-live="polite">
+    {studyStep==='complete'?<span className="wf-memo-speech-success"><Check size={23}/> Well done!</span>:spokenTarget&&mic.supported&&mic.phase!=='unavailable'?<button type="button" className="wf-memo-repeat" data-phase={mic.phase} disabled={lessonAudio!=='idle'||audioReady==='waiting'} onClick={listenForRepeat}><Mic size={23}/><span>{mic.phase==='starting'?'Starting…':mic.phase==='listening'?'Listening…':mic.phase==='retry'?'Try again':'Speak'}</span></button>:null}
+   </div>
   </div>
-  <div className="wf-memo-session-actions wf-memo-learn-actions">{index>0&&<button type="button" className="wf-memo-text-button wf-memo-previous" onClick={previousStudy}><ArrowLeft size={16}/>Previous</button>}<div className="wf-memo-learn-next"><button type="button" className="wf-memo-text-button" onClick={beginRecall}>Skip</button><button type="button" className="wf-memo-primary" onClick={nextStudy}>Next<ArrowRight size={18}/></button></div></div>
+  <div className="wf-memo-session-actions wf-memo-learn-actions">{index>0&&<button type="button" className="wf-memo-text-button wf-memo-previous" onClick={previousStudy}><ArrowLeft size={16}/>Previous</button>}<div className="wf-memo-learn-next"><button type="button" className="wf-memo-text-button" onClick={beginRecall}>Skip</button><button type="button" className="wf-memo-primary" disabled={studyStep!=='complete'&&mic.supported&&mic.phase!=='unavailable'&&audioReady!=='retry'&&(studyStep!=='sentence'||!!spokenTarget||currentExampleLoading)} onClick={nextStudy}>Next<ArrowRight size={18}/></button></div></div>
  </section>
  :phase==='recall'&&item?<section className="wf-memo-session"><div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" disabled={saving} onClick={back}><ArrowLeft size={17}/>Back</button><span className="wf-memo-recall-status">{lastFeedback&&<span key={index} className="wf-memo-feedback-chip" data-known={lastFeedback==='remembered'} role="status">{lastFeedback==='remembered'?<Sparkles size={14}/>:<RefreshCw size={14}/>} {lastFeedback==='remembered'?'Nice work!':'Keep going!'}</span>}<span>{index} / {queue.length}</span></span></div><div className="wf-memo-progress" role="progressbar" aria-label="Recall progress" aria-valuenow={index} aria-valuemin={0} aria-valuemax={queue.length}><span style={{width:index/queue.length*100+'%'}}/></div><div className="wf-memo-instruction"><h2>{reverse?'Recall the English':'Recall the meaning'}</h2></div><div key={'recall-'+index+'-'+reverse} className="wf-memo-card wf-memo-animated-card" data-revealed={revealed}><strong dir="auto">{prompt}</strong>{revealed&&<div className="wf-memo-reveal"><div className="wf-memo-card-rule"/><p dir="auto">{expected}</p></div>}{(!reverse||revealed)&&<PronounceButton text={item.en} onError={onError} label={'Pronounce '+item.en} showLabel/>}</div>
  {!revealed?<form className="wf-memo-answer" onSubmit={e=>{e.preventDefault();setRevealed(true);}}><label htmlFor="wf-memo-answer">Your answer</label><input id="wf-memo-answer" dir="auto" value={answer} onChange={e=>setAnswer(e.target.value)} placeholder="Type what you remember…" autoComplete="off"/><div className="wf-memo-map-actions"><button type="submit" className="wf-memo-primary"><Eye size={18}/>Reveal answer</button><button type="button" className="wf-memo-retry wf-memo-options-toggle" title="Switch language" aria-label="Switch language" onClick={()=>{stopSpeech();setReverse(v=>!v);setAnswer('');}}><RefreshCw size={18}/></button></div></form>:<div className="wf-memo-feedback wf-memo-reveal-feedback" aria-live="polite" data-match={matches}><p>{answer.trim()?matches?'Exact match!':'Compare your answer with the saved meaning.':'How well did you remember it?'}</p>{saveError&&<p role="alert" className="wf-memo-error">{saveError}</p>}<div className="wf-memo-rating"><button type="button" className="wf-memo-retry" disabled={disabled||saving} onClick={()=>void submit(false)}><RefreshCw size={18}/>Still learning</button><button type="button" className="wf-memo-primary" disabled={disabled||saving} onClick={()=>void submit(true)}><Check size={18}/>Got it</button></div></div>}

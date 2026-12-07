@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,speakEnglish,speakLesson,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
+import {preferredVoices,speakEnglish,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -377,5 +377,14 @@ describe('lesson audio continuity',()=>{
   const {spoken,setVoices}=setup();setVoices([voice('English','en-US'),voice('Persian','fa-IR')]);speakLesson('you','شما',vi.fn(),'lesson',()=>({en:'You are my friend.',fa:'شما دوست من هستید.'}));
   for(let i=0;i<4;i++){expect(spoken[i]).toBeDefined();spoken[i].onstart?.();spoken[i].onend?.();vi.advanceTimersByTime(120);}
   expect(spoken.map(u=>u.text)).toEqual(['you','شما','You are my friend.','شما دوست من هستید.']);
+ });
+});
+
+describe('single learning segment',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('only completes after a real speech start and end',()=>{
+  class U{lang='';onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const spoken:U[]=[];vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[voice('English','en-US')],speak:(u:U)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false}});vi.stubGlobal('SpeechSynthesisUtterance',U);
+  const done=vi.fn();speakLearningText('hello',done,vi.fn(),'learn');expect(done).not.toHaveBeenCalled();spoken[0].onstart?.();expect(done).not.toHaveBeenCalled();spoken[0].onend?.();expect(done).toHaveBeenCalledTimes(1);
  });
 });
