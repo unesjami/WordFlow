@@ -22,3 +22,15 @@ export function recommendedSelection(pool:readonly Word[],ready:readonly Word[])
  const due=new Set(ready),eligible=pool.filter(word=>due.has(word));
  return defaultSelection(eligible.length?eligible:pool);
 }
+
+/** Each new lesson contains at most fifteen words, independent of the list size. */
+export const SESSION_WORD_LIMIT=15;
+export function prepareSelection(pool:readonly Word[],custom:ReadonlySet<Word>|null=null):Set<Word>{
+ return new Set((custom?selectedItems(pool,custom):pool).slice(0,SESSION_WORD_LIMIT));
+}
+export function togglePreparedWord(pool:readonly Word[],selection:ReadonlySet<Word>,word:Word):Set<Word>{
+ const next=prepareSelection(pool,selection);
+ if(next.has(word))next.delete(word);
+ else if(pool.includes(word)&&next.size<SESSION_WORD_LIMIT)next.add(word);
+ return next;
+}

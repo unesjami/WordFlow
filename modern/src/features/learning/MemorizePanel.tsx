@@ -2,7 +2,7 @@ import {lazy,Suspense,useMemo,useRef,useState,useEffect,useLayoutEffect,useSyncE
 import {ArrowRight,ArrowLeft,Check,Eye,Trophy,RefreshCw,BookOpen,Brain,Layers,Sparkles,ListChecks,Keyboard,Headphones,TextCursorInput,Volume2,Mic,Lock} from 'lucide-react';
 import type {Word,Review} from '../../domain';
 import {normalizeAnswer,rate,guidedModes} from './model';
-import {readyItems,practicePool,recommendedSelection,selectedItems} from './session';
+import {readyItems,practicePool,prepareSelection,togglePreparedWord,selectedItems,SESSION_WORD_LIMIT} from './session';
 import {PronounceButton} from './PronounceButton';
 import {stopSpeech,speakLearningText,getSpeechState,subscribeSpeech,stopSpeechForOwner} from '../../services/speech';
 import {localBilingualExample,fetchBilingualExample,exampleParts,type LessonExample} from './lessonExample';
@@ -24,14 +24,12 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  const [sessionId,setSessionId]=useState(()=>restored?.id??'');
  const ready=useMemo(()=>readyItems(words),[words,readyCount]);
  const [custom,setCustom]=useState<Set<Word>|null>(null);
- const [showAll,setShowAll]=useState(true);
  const [exerciseIndex,setExerciseIndex]=useState(restored?.exerciseIndex??0);
  const [exerciseScores,setExerciseScores]=useState<{right:number;total:number}[]>(restored?.exerciseScores??[]);
- const pool=useMemo(()=>practicePool(words,ready,showAll),[words,ready,showAll]);
- const recommended=useMemo(()=>recommendedSelection(pool,ready),[pool,ready]);
- const selection=custom??recommended;
+ const pool=useMemo(()=>practicePool(words,ready,true),[words,ready]);
+ const selection=useMemo(()=>prepareSelection(pool,custom),[pool,custom]);
  const chosen=useMemo(()=>selectedItems(pool,selection),[pool,selection]);
- const reviewed=words.filter(word=>(word.review?.count??0)>0).length;
+ const selectionLimit=Math.min(pool.length,SESSION_WORD_LIMIT);
  const [phase,setPhase]=useState<Phase>(restored?.phase??'plan');
  const [mapVisible,setMapVisible]=useState(restored?.mapVisible??!restored);
  const [finished,setFinished]=useState(restored?.finished??false);
@@ -109,8 +107,8 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
  const expected=item?(reverse?item.en:item.fa):'';
  const prompt=item?(reverse?item.fa:item.en):'';
  const matches=answer.trim()!==''&&normalizeAnswer(answer)===normalizeAnswer(expected);
- function toggle(word:Word){setCustom(previous=>{const next=new Set(previous??recommended);if(next.has(word))next.delete(word);else next.add(word);return next;});}
- function start(next:'study'|'recall'){if(!chosen.length||disabled)return;stopStudy();stopSpeech();setStudyStep('word');setAudioReady('waiting');pendingReview.current=undefined;setSessionId(typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setFinished(false);setLearnSkipped(false);setPhase(next);setMapVisible(true);}
+ function toggle(word:Word){setCustom(previous=>togglePreparedWord(pool,prepareSelection(pool,previous),word));}
+ function start(next:'study'|'recall'){if(!chosen.length||chosen.length>SESSION_WORD_LIMIT||disabled)return;stopStudy();stopSpeech();setStudyStep('word');setAudioReady('waiting');pendingReview.current=undefined;setSessionId(typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));setQueue(chosen);setIndex(0);setAnswer('');setRevealed(false);setRemembered(0);setMissed(0);setExerciseIndex(0);setExerciseScores([]);setLastFeedback(null);setSaveError('');setFinished(false);setLearnSkipped(false);setPhase(next);setMapVisible(false);if(next==='study')playStudy(chosen[0]);}
  function back(){if(lock.current)return;stopStudy();stopSpeech();setMapVisible(true);}
  function newJourney(){stopStudy();stopSpeech();pendingReview.current=undefined;saveLesson(userId,null);setSessionId('');setQueue([]);setCustom(null);setFinished(false);setLearnSkipped(false);setLastFeedback(null);setPhase('plan');setMapVisible(true);setSaveError('');}
  function finishJourney(){stopSpeech();setFinished(true);setMapVisible(true);}
@@ -152,19 +150,12 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
    <ol className="wf-memo-roadmap-nodes" aria-label="Lesson stages">{stages.map(({label,Icon},i)=>{const status=journeyStatus(i,stage,finished,learnSkipped,exerciseScores);return <li key={label} data-status={status}><button type="button" disabled={!canOpenJourneyStage(i,stage,finished)} aria-current={status==='current'?'step':undefined} aria-label={label+', '+status} onClick={()=>openStage(i)}><span className="wf-memo-roadmap-disc"><Icon size={25} strokeWidth={1.8}/>{status==='complete'?<span className="wf-memo-roadmap-state"><Check size={12}/></span>:status==='locked'?<span className="wf-memo-roadmap-state"><Lock size={11}/></span>:null}</span><span className="wf-memo-roadmap-name">{label}</span>{status==='current'&&<small>{stage===0?'Start':restored?.phase===phase?'Continue':'Open'}</small>}{status==='skipped'&&<small>Skipped</small>}</button></li>;})}</ol>
   </div>
   <footer className="wf-memo-roadmap-footer">{finished?<button type="button" className="wf-memo-primary" onClick={newJourney}>New session<ArrowRight size={18}/></button>:<><span><span className="wf-memo-roadmap-legend current"/> Current</span><span><span className="wf-memo-roadmap-legend complete"/> Complete</span><span><span className="wf-memo-roadmap-legend locked"/> Locked</span><span className="wf-memo-roadmap-stage-count" role="status">{stage} / 8 stages</span></>}</footer>
- </section>:phase==='plan'?<>
- <section className="wf-memo-landing" aria-label="Practice overview"><div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Learning path</button><span>Prepare</span></div>
-  <div className="wf-memo-landing-top">
-   <div className="wf-memo-ready"><span className="wf-memo-ready-icon"><Layers size={22}/></span><div><strong>{readyCount} <span className="wf-memo-ready-unit">{readyCount===1?'word':'words'}</span></strong><span>Ready to practice</span></div></div>
-   <div className="wf-memo-reviewed"><div><strong>{reviewed}<span> / {words.length}</span></strong><small>Reviewed</small></div><div className="wf-memo-overview-ring" role="progressbar" aria-label="Words reviewed" aria-valuenow={reviewed} aria-valuemin={0} aria-valuemax={Math.max(1,words.length)}><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" className="wf-memo-orbit-track"/><circle cx="20" cy="20" r="16" pathLength="100" strokeDasharray={(words.length?reviewed/words.length*100:0)+' 100'} className="wf-memo-orbit-value"/></svg><Check size={16}/></div></div>
-  </div>
-  {words.length>0?<div className="wf-memo-landing-bottom"><div className="wf-memo-mini-path" aria-label="Learn, practice, finish"><span><BookOpen size={15}/> Learn</span><ArrowRight size={13}/><span><Brain size={15}/> Practice</span><ArrowRight size={13}/><span><Trophy size={15}/> Finish</span></div><button type="button" className="wf-memo-primary wf-memo-start" disabled={!chosen.length||disabled} onClick={()=>start('study')}>Start Memorize {chosen.length} {chosen.length===1?'word':'words'}<ArrowRight size={18}/></button></div>:<button type="button" className="wf-memo-primary wf-memo-start" onClick={onAdd}>Go to Translate<ArrowRight size={18}/></button>}
- </section>
- {words.length>0&&<section className="wf-memo-plan wf-memo-map-plan wf-memo-collection">
-  <header className="wf-memo-list-head"><div><h3>Memorize list</h3><p aria-live="polite">{chosen.length} selected · {pool.length} words</p></div><div className="wf-memo-list-tools"><div className="wf-memo-filter"><button type="button" aria-pressed={showAll} onClick={()=>{setShowAll(true);setCustom(null);}}>All saved</button><button type="button" aria-pressed={!showAll} onClick={()=>{setShowAll(false);setCustom(null);}}>Due now</button></div><button type="button" className="wf-memo-text-button wf-memo-select-all" disabled={!pool.length} onClick={()=>setCustom(chosen.length===pool.length?new Set():new Set(pool))}>{chosen.length===pool.length&&pool.length?'Clear selection':'Select all'}</button></div></header>
-  {pool.length?<div className="wf-memo-collection-scroll" tabIndex={0} role="region" aria-label="Saved vocabulary"><ul className="wf-memo-list wf-memo-word-grid">{pool.map(word=><li key={rowKey(word)} data-selected={selection.has(word)}><label className="wf-memo-item"><input type="checkbox" checked={selection.has(word)} onChange={()=>toggle(word)}/><span className="wf-memo-item-copy"><strong dir="auto" title={word.en}>{word.en}</strong><span lang="fa-AF" dir="auto" title={word.fa}>{word.fa}</span></span></label><PronounceButton text={word.en} onError={onError} label={'Pronounce '+word.en}/></li>)}</ul></div>:<p className="wf-memo-empty">No items due. Select All saved to practice again.</p>}
- </section>}
- </>:phase==='study'&&item?<section className="wf-memo-session wf-memo-learn-session wf-memo-stage-frame">
+ </section>:phase==='plan'?<section key="prepare" className="wf-memo-session wf-memo-stage-frame wf-memo-prepare" aria-label="Prepare vocabulary">
+  <div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Learning path</button><span>Prepare</span></div>
+  <header className="wf-memo-list-head"><div><h3>Memorize list</h3><p aria-live="polite">{chosen.length} / {SESSION_WORD_LIMIT} selected · {pool.length} words</p></div><button type="button" className="wf-memo-text-button wf-memo-select-all" disabled={!pool.length} onClick={()=>setCustom(chosen.length===selectionLimit?new Set():prepareSelection(pool))}>{chosen.length===selectionLimit&&pool.length?'Clear selection':'Select all'}</button></header>
+  {pool.length?<div className="wf-memo-stage-body wf-memo-prepare-scroll" tabIndex={0} role="region" aria-label="Saved vocabulary"><ul className="wf-memo-list wf-memo-prepare-grid">{pool.map(word=><li key={rowKey(word)} data-selected={selection.has(word)}><label className="wf-memo-item"><input type="checkbox" checked={selection.has(word)} disabled={!selection.has(word)&&chosen.length>=SESSION_WORD_LIMIT} onChange={()=>toggle(word)}/><span className="wf-memo-item-copy"><strong lang="en" dir="auto">{word.en}</strong><span lang="fa-AF" dir="rtl">{word.fa}</span></span></label></li>)}</ul></div>:<div className="wf-memo-stage-body wf-memo-prepare-empty"><p className="wf-memo-empty">Your saved words will appear here.</p><button type="button" className="wf-memo-text-button" onClick={onAdd}>Go to Translate<ArrowRight size={16}/></button></div>}
+  <footer className="wf-memo-prepare-footer"><span>{pool.length>SESSION_WORD_LIMIT&&chosen.length===SESSION_WORD_LIMIT?'15-word limit reached':''}</span><button type="button" className="wf-memo-primary" disabled={!chosen.length||disabled} onClick={()=>start('study')}>Next<ArrowRight size={18}/></button></footer>
+ </section>:phase==='study'&&item?<section key="learn" className="wf-memo-session wf-memo-learn-session wf-memo-stage-frame">
   <div className="wf-memo-session-top"><button type="button" className="wf-memo-text-button" onClick={back}><ArrowLeft size={17}/>Learning path</button><span>Word {index+1} of {queue.length}</span></div>
   <div className="wf-memo-progress" role="progressbar" aria-label="Study progress" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={queue.length}><span style={{width:(index+1)/queue.length*100+'%'}}/></div>
   <div className="wf-memo-learn-content">

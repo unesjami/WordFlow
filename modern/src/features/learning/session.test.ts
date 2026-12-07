@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {readyItems,defaultSelection,selectedItems,practicePool,recommendedSelection} from './session';
+import {readyItems,defaultSelection,selectedItems,practicePool,recommendedSelection,prepareSelection,togglePreparedWord,SESSION_WORD_LIMIT} from './session';
 import {rate} from './model';
 import type {Word} from '../../domain';
 const make=(timestamp:number):Word=>({en:'word '+timestamp,fa:'معنی',timestamp,kept:false});
@@ -26,4 +26,11 @@ describe('continuous practice collection',()=>{
  it('keeps the optional due filter and excludes removed words',()=>{const a=make(1),b=make(2);expect(practicePool([b],[a,b],false)).toEqual([b]);});
  it('selects only due words when fewer than ten are due',()=>{const words=Array.from({length:15},(_,i)=>make(i));expect([...recommendedSelection(words,[words[3],words[5]])]).toEqual([words[3],words[5]]);});
  it('offers a ten-word refresher when caught up',()=>{const words=Array.from({length:15},(_,i)=>make(i));expect([...recommendedSelection(words,[])]).toEqual(words.slice(0,10));});
+});
+
+describe('Prepare session cap',()=>{
+ it('checks all words by default when at most fifteen exist',()=>{const words=Array.from({length:8},(_,i)=>make(i));expect([...prepareSelection(words)]).toEqual(words);});
+ it('selects at most fifteen from a larger due-first collection',()=>{const words=Array.from({length:49},(_,i)=>make(i));const pool=practicePool(words,[words[48]],true);expect(prepareSelection(pool).size).toBe(SESSION_WORD_LIMIT);expect([...prepareSelection(pool)][0]).toBe(words[48]);});
+ it('cannot select a sixteenth word but can replace an existing choice',()=>{const words=Array.from({length:20},(_,i)=>make(i));const initial=prepareSelection(words);expect(togglePreparedWord(words,initial,words[15])).toEqual(initial);const reduced=togglePreparedWord(words,initial,words[0]);const replaced=togglePreparedWord(words,reduced,words[15]);expect(replaced.size).toBe(15);expect(replaced.has(words[15])).toBe(true);});
+ it('caps oversized custom choices and excludes removed words',()=>{const words=Array.from({length:20},(_,i)=>make(i));expect(prepareSelection(words.slice(1),new Set(words)).size).toBe(15);expect(prepareSelection(words.slice(1),new Set([words[0]])).size).toBe(0);expect(prepareSelection(words,new Set()).size).toBe(0);});
 });
