@@ -94,56 +94,61 @@ function AuthPreview(){
   return()=>media.removeEventListener('change',update);
  },[]);
  useEffect(()=>{
-  if(reduced||paused||tick>=180)return;
-  const timer=window.setInterval(()=>{if(!document.hidden)setTick(t=>Math.min(180,t+1));},220);
+  if(reduced||paused||tick>=216)return;
+  const timer=window.setInterval(()=>{if(!document.hidden)setTick(t=>Math.min(216,t+1));},220);
   return()=>window.clearInterval(timer);
- },[paused,reduced,tick>=180]);
- const t=reduced?180:tick;
- const stage=Math.min(8,Math.floor(t/20));
- const phase=t%20,done=stage===8;
- const answer=phase>=11;
+ },[paused,reduced,tick>=216]);
+ const t=reduced?216:tick;
+ const stage=Math.min(8,Math.floor(t/24));
+ const phase=t%24;
+ const answer=phase>=13;
  const workspaceRef=useRef<HTMLDivElement>(null);
  const pointerRef=useRef<HTMLDivElement>(null);
- const completed=t>=180;
- const typing=stage===0&&phase>=4&&phase<12||stage===5&&phase>=9&&phase<17||stage===6&&phase>=14&&phase<18||stage===7&&phase>=12&&phase<16;
- // Every pointer appearance corresponds to an actual action or a brief reading cue.
- const cue=stage===0?(phase<12?{target:'.wf-journey-translation>div:first-child',start:0,click:2,end:4}:{target:'.wf-journey-action',start:12,click:17,end:20})
-  :stage===1?(phase<10?{target:'.wf-journey-word',start:0,click:7,end:10}:{target:'.wf-journey-action',start:10,click:17,end:20})
-  :stage===2?{target:'.wf-journey-card',start:2,click:-1,end:9}
-  :stage===3?{target:'.wf-journey-card',start:3,click:11,end:15}
-  :stage===4?{target:'.wf-journey-options>span:nth-child(2)',start:2,click:11,end:15}
-  :stage===5?{target:'.wf-journey-input',start:0,click:7,end:9}
-  :stage===6?(phase<9?{target:'.wf-journey-audio',start:0,click:7,end:9}:{target:'.wf-journey-input',start:9,click:13,end:14})
-  :stage===7?{target:'.wf-journey-blank',start:2,click:10,end:12}
-  :{target:'.wf-journey-finish',start:0,click:-1,end:0};
- const target=cue.target;
- const pointerActive=!typing&&!done&&phase>=cue.start&&phase<cue.end;
- const clicking=!paused&&!reduced&&pointerActive&&cue.click>=0&&phase>=cue.click&&phase<cue.click+2;
- const pointerRoute=cue.click<0?(phase<cue.start+3?'approach':'leave'):phase<cue.click-2?'approach':phase>=cue.click+2?'leave':'target';
- const zoomed=!reduced&&!done&&phase>=4&&phase<18;
+ const completed=t>=216;
+ // Allow a reading beat before each movement, arrive before the click,
+ // and park in unused space during typing and between actions.
+ const typing=stage===0&&phase>=6&&phase<14||stage===5&&phase>=10&&phase<18||stage===6&&phase>=16&&phase<24||stage===7&&phase>=12&&phase<20;
+ const cue=stage===0?(phase<6?{target:'.wf-journey-translation>div:first-child',move:1,click:5,leave:6}:{target:'.wf-journey-action',move:16,click:21,leave:24})
+  :stage===1?(phase<12?{target:'.wf-journey-check',move:2,click:7,leave:10}:{target:'.wf-journey-action',move:13,click:19,leave:24})
+  :stage===2?{target:'.wf-journey-card',move:5,click:-1,leave:15}
+  :stage===3?{target:'.wf-journey-card',move:6,click:13,leave:17}
+  :stage===4?{target:'.wf-journey-options>span:nth-child(2)',move:6,click:13,leave:18}
+  :stage===5?{target:'.wf-journey-input',move:2,click:8,leave:10}
+  :stage===6?(phase<10?{target:'.wf-journey-audio>svg',move:2,click:7,leave:10}:{target:'.wf-journey-input',move:10,click:15,leave:16})
+  :stage===7?{target:'.wf-journey-blank',move:4,click:11,leave:12}
+  :{target:'',move:24,click:-1,leave:24};
+ const target=!typing&&phase>=cue.move&&phase<cue.leave?cue.target:'';
+ const clicking=!reduced&&!!target&&cue.click>=0&&phase>=cue.click&&phase<cue.click+2;
  useEffect(()=>{
   const workspace=workspaceRef.current,pointer=pointerRef.current;
-  if(!workspace||!pointer||reduced||done)return;
+  if(!workspace||!pointer||reduced)return;
   let frame=0;
   let focused:HTMLElement|null=null;
+  let previousX=-1,previousY=-1;
   const measure=()=>{
    frame=0;
    const scene=workspace.querySelector<HTMLElement>('[data-journey-stage="'+stage+'"]');
-   const element=scene?.querySelector<HTMLElement>(target);
-   if(!element)return;
-   // Place the pointer tip just inside the lower-right edge, not over the text.
-   let x=element.offsetWidth-3,y=element.offsetHeight-1;
-   let node:HTMLElement|null=element;
-   while(node&&node!==workspace){x+=node.offsetLeft;y+=node.offsetTop;node=node.offsetParent as HTMLElement|null;}
-   if(node!==workspace)return;
-   if(focused!==element){
-    focused?.removeAttribute('data-journey-focus');
-    focused=element;
-    focused.dataset.journeyFocus='true';
+   if(!scene)return;
+   const bounds=workspace.getBoundingClientRect(),area=scene.getBoundingClientRect();
+   const element=target?scene.querySelector<HTMLElement>(target):null;
+   if(target&&!element)return;
+   const rect=element?.getBoundingClientRect();
+   // The rounded arrow's actual tip is near (3,4). Aim at a point
+   // safely inside the target rather than its border or text baseline.
+   let x=area.right-bounds.left-13,y=area.bottom-bounds.top-24;
+   if(rect){
+    const small=rect.width<38||rect.height<24;
+    x=rect.left-bounds.left+(small?rect.width*.5:rect.width-Math.min(21,rect.width*.24));
+    y=rect.top-bounds.top+rect.height*.55;
    }
-   pointer.style.left=Math.max(6,Math.min(workspace.clientWidth-24,x))+'px';
-   pointer.style.top=Math.max(6,Math.min(workspace.clientHeight-23,y))+'px';
-   pointer.dataset.ready='true';
+   x=Math.max(5,Math.min(workspace.clientWidth-22,x-3));
+   y=Math.max(5,Math.min(workspace.clientHeight-23,y-4));
+   if(focused!==element){focused?.removeAttribute('data-journey-focus');focused=element;focused?.setAttribute('data-journey-focus','true');}
+   // Avoid restarting an in-flight movement for unchanged measurements.
+   if(Math.abs(x-previousX)>.75||Math.abs(y-previousY)>.75){
+    previousX=x;previousY=y;
+    pointer.style.left=x+'px';pointer.style.top=y+'px';
+   }
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
   const observer=new MutationObserver(schedule);
@@ -151,25 +156,24 @@ function AuthPreview(){
   const resize=new ResizeObserver(schedule);resize.observe(workspace);
   schedule();
   return()=>{cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();focused?.removeAttribute('data-journey-focus');};
- },[stage,target,reduced,done]);
+ },[stage,target,reduced]);
  return <section className="wf-journey" aria-label="WordFlow example: translate a word, learn it, recall it, choose an answer, type it, listen, fill a blank and complete a practice session">
   <div className="wf-journey-window" data-paused={paused}>
    <div className="wf-journey-workspace" ref={workspaceRef} data-typing={typing&&!reduced}>
     <header><AnimatePresence mode="wait" initial={false}><motion.span className="wf-journey-stage-title" key={stage} initial={reduced?false:{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={reduced?{opacity:1}:{opacity:0,y:-4}} transition={{duration:reduced?0:.25,ease:[.4,0,.2,1]}}>{["Translate","Prepare practice","Learn","Recall the meaning","Multiple choice","Typing","Listening & dictation","Fill in the blank","Complete"][stage]}</motion.span></AnimatePresence>{!reduced&&<button className="wf-journey-pause" type="button" onClick={()=>{if(completed){setTick(0);setPaused(false);}else setPaused(v=>!v);}} aria-label={completed?"Replay demonstration":paused?"Resume demonstration":"Pause demonstration"}>{completed?<RefreshCw size={15}/>:paused?<Play size={15}/>:<Pause size={15}/>}</button>}</header>
-    <div className="wf-journey-progress" role="progressbar" aria-label="Example learning progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(t/180*100)}><i style={{width:(Math.min(1,t/180)*100)+'%'}}/></div>
-    <AnimatePresence mode="wait" initial={false}><motion.div key={stage} className="wf-journey-scene" aria-hidden="true" data-journey-stage={stage} initial={reduced?false:{opacity:0,y:8,scale:.99}} animate={{opacity:1,y:0,scale:zoomed?1.022:1}} exit={reduced?{opacity:1}:{opacity:0,y:-6,scale:.99}} transition={{duration:reduced?0:.42,ease:[.42,0,.25,1],scale:{duration:reduced?0:.85,ease:[.45,0,.2,1]}}}>
-     {stage===0?<><div className="wf-journey-translation"><div><small>English</small><strong>{'Progress'.slice(0,Math.max(0,Math.min(8,phase-3)))}<i className="wf-journey-caret"/></strong></div><div><small>دری</small><strong lang="fa-AF" dir="rtl">{phase>=12?'پیشرفت':''}</strong></div></div><div className="wf-journey-action" data-selected={phase>=17}>{phase>=17?<Check size={16}/>:<Plus size={16}/>} {phase>=17?'Added to Memorize':'Memorize'}</div></>
+    <AnimatePresence mode="wait" initial={false}><motion.div key={stage} className="wf-journey-scene" aria-hidden="true" data-journey-stage={stage} initial={reduced?false:{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.23,ease:[.4,0,.2,1]}}>
+     {stage===0?<><div className="wf-journey-translation"><div><small>English</small><strong>{'Progress'.slice(0,Math.max(0,Math.min(8,phase-5)))}<i className="wf-journey-caret"/></strong></div><div><small>دری</small><strong lang="fa-AF" dir="rtl">{phase>=14?'پیشرفت':''}</strong></div></div><div className="wf-journey-action" data-selected={phase>=21}>{phase>=21?<Check size={16}/>:<Plus size={16}/>} {phase>=21?'Added to Memorize':'Memorize'}</div></>
      :stage===1?<><div className="wf-journey-word"><span className="wf-journey-check"><Check size={16}/></span><strong>Progress</strong><span lang="fa-AF">پیشرفت</span></div><div className="wf-journey-action">Start practice <ArrowRight size={16}/></div></>
      :stage===2?<><div className="wf-journey-card"><strong>Progress</strong><span lang="fa-AF">پیشرفت</span></div></>
      :stage===3?<><div className="wf-journey-card"><strong>Progress</strong><span lang="fa-AF" className={answer?'wf-journey-reveal':'wf-journey-hidden'}>{answer?'پیشرفت':'···'}</span></div><div className="wf-journey-feedback">{answer&&<><Check size={15}/> Remembered</>}</div></>
      :stage===4?<><strong className="wf-journey-question">Progress</strong><div className="wf-journey-options">{['تلاش','پیشرفت','امید'].map((v,i)=><span key={v} data-correct={answer&&i===1} lang="fa-AF">{v}{answer&&i===1&&<Check size={15}/>}</span>)}</div></>
-     :stage===5?<><strong className="wf-journey-question" lang="fa-AF">پیشرفت</strong><div className="wf-journey-input">{'Progress'.slice(0,Math.max(0,Math.min(8,phase-8)))}<i className="wf-journey-caret"/></div><div className="wf-journey-feedback">{phase>=17&&<><Check size={15}/> Correct</>}</div></>
-     :stage===6?<><div className="wf-journey-audio"><Volume2 size={23}/>{[0,1,2,3,4].map(i=><i key={i} style={{animationDelay:i*.12+'s'}}/>)}</div><div className="wf-journey-input">{'Progress'.slice(0,Math.max(0,Math.min(8,(phase-13)*2)))}</div><div className="wf-journey-feedback">{phase>=17&&<><Check size={15}/> Correct</>}</div></>
-     :stage===7?<><div className="wf-journey-card"><strong>Small steps make <span className="wf-journey-blank">{phase<12?'______':'progress'.slice(0,Math.min(8,(phase-11)*2))}</span>.</strong></div><div className="wf-journey-feedback">{phase>=16&&<><Check size={15}/> Correct</>}</div></>
+     :stage===5?<><strong className="wf-journey-question" lang="fa-AF">پیشرفت</strong><div className="wf-journey-input">{'Progress'.slice(0,Math.max(0,Math.min(8,phase-9)))}<i className="wf-journey-caret"/></div><div className="wf-journey-feedback">{phase>=21&&<><Check size={15}/> Correct</>}</div></>
+     :stage===6?<><div className="wf-journey-audio"><Volume2 size={23}/>{[0,1,2,3,4].map(i=><i key={i} style={{animationDelay:i*.12+'s'}}/>)}</div><div className="wf-journey-input">{'Progress'.slice(0,Math.max(0,Math.min(8,phase-15)))}</div><div className="wf-journey-feedback">{phase>=21&&<><Check size={15}/> Correct</>}</div></>
+     :stage===7?<><div className="wf-journey-card"><strong>Small steps make <span className="wf-journey-blank">{phase<12?'______':'progress'.slice(0,Math.min(8,phase-11))}</span>.</strong></div><div className="wf-journey-feedback">{phase>=20&&<><Check size={15}/> Correct</>}</div></>
      :<div className="wf-journey-finish"><span><Trophy size={36}/></span><strong>Session complete!</strong><div><Check size={16}/> 1 word learned</div></div>}
     </motion.div></AnimatePresence>
-    {!reduced&&!done&&<div className="wf-journey-pointer" ref={pointerRef} data-clicking={clicking} data-typing={typing} data-active={pointerActive} data-route={pointerRoute} aria-hidden="true"><span className="wf-journey-pointer-pulse"/><svg className="wf-journey-cursor-shape" viewBox="0 0 32 32" width="22" height="22"><path d="M7.1 4.1C5 2.9 2.8 4.5 3.2 6.9L7 28c.4 2.4 3.1 2.8 4.4.9l5.5-8.4 10-2.1c2.5-.5 2.9-3.5.7-4.8Z" fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.25" strokeLinejoin="round"/></svg><svg className="wf-journey-click-rays" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round"><path d="M12 7l-3-4M7 14l-5-1M19 5l1-4"/></svg></div>}
-    <div className="wf-journey-nodes" aria-hidden="true" style={{gridTemplateColumns:journeyStages.map((_,i)=>i===stage?"minmax(58px,2.6fr)":"minmax(0,1fr)").join(" ")}}>{journeyStages.map(({label,Icon:Step},i)=>{const complete=i<stage||completed;return <span key={label} data-current={i===stage} data-complete={complete}><i>{complete?<svg className="wf-journey-step-check" key="complete" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg>:<Step size={12}/>}</i><small>{label}</small></span>})}</div>
+    {!reduced&&<div className="wf-journey-pointer" ref={pointerRef} data-clicking={clicking} aria-hidden="true"><span className="wf-journey-pointer-pulse"/><svg className="wf-journey-cursor-shape" viewBox="0 0 32 32" width="22" height="22"><path d="M7.1 4.1C5 2.9 2.8 4.5 3.2 6.9L7 28c.4 2.4 3.1 2.8 4.4.9l5.5-8.4 10-2.1c2.5-.5 2.9-3.5.7-4.8Z" fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.25" strokeLinejoin="round"/></svg><svg className="wf-journey-click-rays" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round"><path d="M12 7l-3-4M7 14l-5-1M19 5l1-4"/></svg></div>}
+    <div className="wf-journey-nodes" aria-hidden="true">{journeyStages.map(({label,Icon:Step},i)=>{const complete=i<stage||completed;return <span key={label} data-current={i===stage} data-complete={complete}><i>{complete?<svg className="wf-journey-step-check" key="complete" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg>:<Step size={12}/>}</i><small>{label}</small></span>})}</div>
    </div>
   </div>
  </section>;
