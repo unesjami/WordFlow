@@ -9,3 +9,6 @@ export function journeyStatus(index:number,current:number,finished=false,learnSk
  return index===current?'current':'locked';
 }
 export function canOpenJourneyStage(index:number,current:number,finished:boolean){return !finished&&index===current;}
+
+/** A stage-completion preview is distinct from a deliberate pause on the map. */
+export function shouldAutoOpenJourney(pending:number|null,current:number,mapVisible:boolean,finished:boolean){return pending!==null&&mapVisible&&canOpenJourneyStage(pending,current,finished);}

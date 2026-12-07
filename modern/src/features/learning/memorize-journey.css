@@ -444,3 +444,24 @@
  .wf-memo-map .wf-memo-prepare-grid .wf-memo-item{padding:10px 8px}
 }
 @media(prefers-reduced-motion:reduce){.wf-memo-map>.wf-memo-prepare,.wf-memo-map>.wf-memo-learn-session{animation:none}.wf-memo-map .wf-memo-prepare-grid li{transition:none}}
+
+/* The roadmap is the only stage navigator. A brief completion preview
+   bridges stages; returning manually to the map never triggers this timer. */
+.wf-memo-map>.wf-memo-roadmap,.wf-memo-map>.wf-memo-stage-frame{
+ animation:wf-memo-stage-enter .28s cubic-bezier(.22,.75,.25,1) both;
+}
+.wf-memo-roadmap[data-transitioning=true] .wf-memo-roadmap-nodes li[data-just-finished=true] .wf-memo-roadmap-disc{
+ animation:wf-roadmap-stage-complete .65s ease-out both;
+}
+.wf-memo-roadmap[data-transitioning=true] .wf-memo-roadmap-nodes li[data-just-finished=true] .wf-memo-roadmap-state{
+ animation:wf-roadmap-check-enter .36s cubic-bezier(.22,.75,.25,1) both;
+}
+@keyframes wf-roadmap-stage-complete{
+ 0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 28%,transparent)}
+ 100%{box-shadow:0 0 0 10px transparent}
+}
+@keyframes wf-roadmap-check-enter{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){
+ .wf-memo-map>.wf-memo-roadmap,.wf-memo-map>.wf-memo-stage-frame,
+ .wf-memo-roadmap[data-transitioning=true] .wf-memo-roadmap-nodes li[data-just-finished=true] :is(.wf-memo-roadmap-disc,.wf-memo-roadmap-state){animation:none}
+}
