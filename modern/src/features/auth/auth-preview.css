@@ -240,3 +240,34 @@
  .wf-auth-shell .wf-auth-form .wf-email-form{gap:var(--auth-space-3)}
 }
 @media(prefers-reduced-motion:reduce){.wf-auth-shell .wf-auth-form button:active{transform:none}}
+
+/* A single active step; the remaining nodes are compact, readable progress marks. */
+.wf-journey-nodes{align-items:start;gap:2px;min-height:64px;padding-block:6px 0;transition:grid-template-columns .55s cubic-bezier(.4,0,.2,1)}
+.wf-journey-nodes:before{top:24px;left:4%;right:4%;border-color:var(--line)}
+.wf-journey-nodes>span{position:relative;grid-template-rows:36px 20px;align-items:center;gap:4px;min-width:0}
+.wf-journey-nodes i{width:22px;height:22px;align-self:center;transition:width .45s ease,height .45s ease,background .3s,color .3s,border-color .3s}
+.wf-journey-nodes>span:not([data-current=true]) small{display:none}
+.wf-journey-nodes [data-current=true] i{width:34px;height:34px;transform:none;background:var(--wf-primary-color);border-color:transparent;color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.wf-journey-nodes [data-current=true] i>svg{width:17px;height:17px}
+.wf-journey-nodes [data-current=true] small{display:block;font-size:12px;font-weight:750;color:var(--accent);line-height:20px;white-space:nowrap;animation:wf-journey-active-label .4s ease both}
+@keyframes wf-journey-active-label{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+/* Approach each target from its lower edge, click, then move away or fade.
+   No idle pointer hovering over words, and no cursor during typing. */
+.wf-journey-pointer{transition:left .96s cubic-bezier(.42,0,.32,1),top .96s cubic-bezier(.42,0,.32,1),transform .82s cubic-bezier(.42,0,.25,1),opacity .25s ease}
+.wf-journey-pointer[data-route=approach]{transform:translate(-8px,13px)}
+.wf-journey-pointer[data-route=target]{transform:translate(-2px,-3px)}
+.wf-journey-pointer[data-route=leave]{transform:translate(-12px,12px);opacity:0}
+.wf-journey-workspace[data-typing=true] .wf-journey-pointer{opacity:0}
+.wf-journey-window[data-paused=true] .wf-journey-pointer{opacity:0}
+.wf-journey-scene [data-journey-focus=true]{outline-color:transparent}
+.wf-journey-workspace[data-typing=true] [data-journey-focus=true]{outline-color:var(--accent)}
+@media(max-width:800px){
+ .wf-journey-nodes{min-height:58px;padding-block:4px 0}
+ .wf-journey-nodes:before{top:20px}
+ .wf-journey-nodes>span{grid-template-rows:32px 18px}
+ .wf-journey-nodes i{width:19px;height:19px}
+ .wf-journey-nodes [data-current=true] i{width:30px;height:30px}
+ .wf-journey-nodes [data-current=true] small{font-size:11px;line-height:18px}
+}
+@media(max-width:360px){.wf-journey-nodes i{width:17px;height:17px}.wf-journey-nodes [data-current=true] i{width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){.wf-journey-nodes,.wf-journey-nodes *{transition:none!important;animation:none!important}}

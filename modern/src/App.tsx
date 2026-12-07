@@ -106,15 +106,20 @@ function AuthPreview(){
  const pointerRef=useRef<HTMLDivElement>(null);
  const completed=t>=180;
  const typing=stage===0&&phase>=4&&phase<12||stage===5&&phase>=9&&phase<17||stage===6&&phase>=14&&phase<18||stage===7&&phase>=12&&phase<16;
- const target=stage===0?(phase<12?'.wf-journey-translation>div:first-child':'.wf-journey-action')
-  :stage===1?(phase<10?'.wf-journey-word':'.wf-journey-action')
-  :stage===4?'.wf-journey-options>span:nth-child(2)'
-  :stage===5?'.wf-journey-input'
-  :stage===6?(phase<9?'.wf-journey-audio':'.wf-journey-input')
-  :stage===7?'.wf-journey-blank':'.wf-journey-card';
- const clickAt=stage===0?(phase<12?-1:17):stage===1?(phase<10?7:17):stage===3?11:stage===4?11:stage===5?7:stage===6?(phase<9?7:13):stage===7?10:-1;
- const pointerActive=!typing&&!done&&(stage===0?phase>=12:stage===1?true:stage===2?false:stage===3||stage===4?phase<15:stage===5?phase<9:stage===6?phase<14:stage===7?phase<12:false);
- const clicking=!paused&&!reduced&&pointerActive&&clickAt>=0&&phase>=clickAt&&phase<clickAt+2;
+ // Every pointer appearance corresponds to an actual action or a brief reading cue.
+ const cue=stage===0?(phase<12?{target:'.wf-journey-translation>div:first-child',start:0,click:2,end:4}:{target:'.wf-journey-action',start:12,click:17,end:20})
+  :stage===1?(phase<10?{target:'.wf-journey-word',start:0,click:7,end:10}:{target:'.wf-journey-action',start:10,click:17,end:20})
+  :stage===2?{target:'.wf-journey-card',start:2,click:-1,end:9}
+  :stage===3?{target:'.wf-journey-card',start:3,click:11,end:15}
+  :stage===4?{target:'.wf-journey-options>span:nth-child(2)',start:2,click:11,end:15}
+  :stage===5?{target:'.wf-journey-input',start:0,click:7,end:9}
+  :stage===6?(phase<9?{target:'.wf-journey-audio',start:0,click:7,end:9}:{target:'.wf-journey-input',start:9,click:13,end:14})
+  :stage===7?{target:'.wf-journey-blank',start:2,click:10,end:12}
+  :{target:'.wf-journey-finish',start:0,click:-1,end:0};
+ const target=cue.target;
+ const pointerActive=!typing&&!done&&phase>=cue.start&&phase<cue.end;
+ const clicking=!paused&&!reduced&&pointerActive&&cue.click>=0&&phase>=cue.click&&phase<cue.click+2;
+ const pointerRoute=cue.click<0?(phase<cue.start+3?'approach':'leave'):phase<cue.click-2?'approach':phase>=cue.click+2?'leave':'target';
  const zoomed=!reduced&&!done&&phase>=4&&phase<18;
  useEffect(()=>{
   const workspace=workspaceRef.current,pointer=pointerRef.current;
@@ -127,7 +132,7 @@ function AuthPreview(){
    const element=scene?.querySelector<HTMLElement>(target);
    if(!element)return;
    // Place the pointer tip just inside the lower-right edge, not over the text.
-   let x=element.offsetWidth-8,y=element.offsetHeight-3;
+   let x=element.offsetWidth-3,y=element.offsetHeight-1;
    let node:HTMLElement|null=element;
    while(node&&node!==workspace){x+=node.offsetLeft;y+=node.offsetTop;node=node.offsetParent as HTMLElement|null;}
    if(node!==workspace)return;
@@ -136,7 +141,7 @@ function AuthPreview(){
     focused=element;
     focused.dataset.journeyFocus='true';
    }
-   pointer.style.left=Math.max(6,Math.min(workspace.clientWidth-23,x))+'px';
+   pointer.style.left=Math.max(6,Math.min(workspace.clientWidth-24,x))+'px';
    pointer.style.top=Math.max(6,Math.min(workspace.clientHeight-23,y))+'px';
    pointer.dataset.ready='true';
   };
@@ -163,8 +168,8 @@ function AuthPreview(){
      :stage===7?<><div className="wf-journey-card"><strong>Small steps make <span className="wf-journey-blank">{phase<12?'______':'progress'.slice(0,Math.min(8,(phase-11)*2))}</span>.</strong></div><div className="wf-journey-feedback">{phase>=16&&<><Check size={15}/> Correct</>}</div></>
      :<div className="wf-journey-finish"><span><Trophy size={36}/></span><strong>Session complete!</strong><div><Check size={16}/> 1 word learned</div></div>}
     </motion.div></AnimatePresence>
-    {!reduced&&!done&&<div className="wf-journey-pointer" ref={pointerRef} data-clicking={clicking} data-typing={typing} data-active={pointerActive} aria-hidden="true"><span className="wf-journey-pointer-pulse"/><svg className="wf-journey-cursor-shape" viewBox="0 0 32 32" width="22" height="22"><path d="M7.1 4.1C5 2.9 2.8 4.5 3.2 6.9L7 28c.4 2.4 3.1 2.8 4.4.9l5.5-8.4 10-2.1c2.5-.5 2.9-3.5.7-4.8Z" fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.25" strokeLinejoin="round"/></svg><svg className="wf-journey-click-rays" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round"><path d="M12 7l-3-4M7 14l-5-1M19 5l1-4"/></svg></div>}
-    <div className="wf-journey-nodes" aria-hidden="true">{journeyStages.map(({label,Icon:Step},i)=>{const complete=i<stage||completed;return <span key={label} data-current={i===stage&&!completed} data-complete={complete}><i>{complete?<svg className="wf-journey-step-check" key="complete" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg>:<Step size={12}/>}</i><small>{label}</small></span>})}</div>
+    {!reduced&&!done&&<div className="wf-journey-pointer" ref={pointerRef} data-clicking={clicking} data-typing={typing} data-active={pointerActive} data-route={pointerRoute} aria-hidden="true"><span className="wf-journey-pointer-pulse"/><svg className="wf-journey-cursor-shape" viewBox="0 0 32 32" width="22" height="22"><path d="M7.1 4.1C5 2.9 2.8 4.5 3.2 6.9L7 28c.4 2.4 3.1 2.8 4.4.9l5.5-8.4 10-2.1c2.5-.5 2.9-3.5.7-4.8Z" fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.25" strokeLinejoin="round"/></svg><svg className="wf-journey-click-rays" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round"><path d="M12 7l-3-4M7 14l-5-1M19 5l1-4"/></svg></div>}
+    <div className="wf-journey-nodes" aria-hidden="true" style={{gridTemplateColumns:journeyStages.map((_,i)=>i===stage?"minmax(58px,2.6fr)":"minmax(0,1fr)").join(" ")}}>{journeyStages.map(({label,Icon:Step},i)=>{const complete=i<stage||completed;return <span key={label} data-current={i===stage} data-complete={complete}><i>{complete?<svg className="wf-journey-step-check" key="complete" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg>:<Step size={12}/>}</i><small>{label}</small></span>})}</div>
    </div>
   </div>
  </section>;
