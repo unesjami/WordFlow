@@ -465,3 +465,71 @@
  .wf-memo-map>.wf-memo-roadmap,.wf-memo-map>.wf-memo-stage-frame,
  .wf-memo-roadmap[data-transitioning=true] .wf-memo-roadmap-nodes li[data-just-finished=true] :is(.wf-memo-roadmap-disc,.wf-memo-roadmap-state){animation:none}
 }
+
+/* Completed nodes stay outlined and can be revisited without changing progress. */
+.wf-memo-roadmap-nodes li[data-status=complete] .wf-memo-roadmap-disc{
+ background:var(--bg);border:1px solid var(--accent);color:var(--accent);box-shadow:none
+}
+.wf-memo-roadmap-nodes li:is([data-status=complete],[data-status=skipped]) button:not(:disabled){cursor:pointer}
+@media(hover:hover) and (pointer:fine){
+ .wf-memo-roadmap-nodes li:is([data-status=complete],[data-status=skipped]) button:not(:disabled):hover .wf-memo-roadmap-disc{background:var(--soft);border-color:var(--accent)}
+ .wf-memo-roadmap-nodes li:is([data-status=complete],[data-status=skipped]) button:not(:disabled):hover .wf-memo-roadmap-name{color:var(--accent)}
+}
+.wf-memo-replay-label{font-size:10px;font-weight:650;color:var(--muted);margin-inline-start:6px;padding-inline-start:7px;border-inline-start:1px solid var(--line)}
+/* Layered, centered dashes feather the front and back of the moving light.
+   Every layer moves at the same speed; only its length and opacity differ. */
+.wf-memo-roadmap-line .wf-memo-roadmap-line-flow{
+ stroke:color-mix(in srgb,var(--accent) 78%,white 22%);stroke-width:2.5;
+ stroke-dasharray:var(--wf-flow-length) 200;stroke-dashoffset:calc(10px - var(--wf-flow-inset));
+ opacity:var(--wf-flow-opacity);animation:wf-roadmap-feather 12s linear infinite;
+}
+.wf-flow-0{--wf-flow-length:9;--wf-flow-inset:0px;--wf-flow-opacity:.10}
+.wf-flow-1{--wf-flow-length:7;--wf-flow-inset:1px;--wf-flow-opacity:.13}
+.wf-flow-2{--wf-flow-length:5;--wf-flow-inset:2px;--wf-flow-opacity:.19}
+.wf-flow-3{--wf-flow-length:3;--wf-flow-inset:3px;--wf-flow-opacity:.24}
+.wf-flow-4{--wf-flow-length:1;--wf-flow-inset:4px;--wf-flow-opacity:.30}
+@keyframes wf-roadmap-feather{
+ 0%{stroke-dashoffset:calc(10px - var(--wf-flow-inset));opacity:var(--wf-flow-opacity)}
+ 66.6667%,100%{stroke-dashoffset:calc(-100px - var(--wf-flow-inset));opacity:var(--wf-flow-opacity)}
+}
+.wf-memo-roadmap-nodes li:nth-child(1){--wf-wake-delay:0.040s}
+.wf-memo-roadmap-nodes li:nth-child(2){--wf-wake-delay:1.054s}
+.wf-memo-roadmap-nodes li:nth-child(3){--wf-wake-delay:1.975s}
+.wf-memo-roadmap-nodes li:nth-child(4){--wf-wake-delay:3.137s}
+.wf-memo-roadmap-nodes li:nth-child(5){--wf-wake-delay:4.058s}
+.wf-memo-roadmap-nodes li:nth-child(6){--wf-wake-delay:5.221s}
+.wf-memo-roadmap-nodes li:nth-child(7){--wf-wake-delay:6.150s}
+.wf-memo-roadmap-nodes li:nth-child(8){--wf-wake-delay:7.313s}
+@media(max-width:900px){.wf-memo-roadmap-nodes li:nth-child(1){--wf-wake-delay:0.040s}
+.wf-memo-roadmap-nodes li:nth-child(2){--wf-wake-delay:1.154s}
+.wf-memo-roadmap-nodes li:nth-child(3){--wf-wake-delay:2.146s}
+.wf-memo-roadmap-nodes li:nth-child(4){--wf-wake-delay:3.219s}
+.wf-memo-roadmap-nodes li:nth-child(5){--wf-wake-delay:4.375s}
+.wf-memo-roadmap-nodes li:nth-child(6){--wf-wake-delay:5.407s}
+.wf-memo-roadmap-nodes li:nth-child(7){--wf-wake-delay:6.300s}
+.wf-memo-roadmap-nodes li:nth-child(8){--wf-wake-delay:7.313s}}
+.wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc>svg{
+ transform-origin:center;animation:wf-roadmap-node-wake 12s ease-in-out var(--wf-wake-delay,0s) infinite
+}
+.wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc::after{
+ content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid var(--accent);
+ pointer-events:none;opacity:0;animation:wf-roadmap-node-trail 12s ease-out var(--wf-wake-delay,0s) infinite
+}
+@keyframes wf-roadmap-node-wake{
+ 0%,11%,100%{transform:scale(1);color:var(--muted)}
+ 3%{transform:scale(1.10);color:var(--accent)}
+ 7%{transform:scale(1.03);color:var(--muted)}
+}
+@keyframes wf-roadmap-node-trail{
+ 0%,12%,100%{opacity:0;transform:scale(1)}
+ 3%{opacity:.42;transform:scale(1.02)}
+ 9%{opacity:.04;transform:scale(1.15)}
+}
+/* Replace the old standalone Finish pulse with the synchronized trail. */
+.wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li:last-child:not([data-status=locked]) .wf-memo-roadmap-disc::after{animation:none;opacity:0}
+@media(prefers-reduced-motion:reduce){
+ .wf-memo-roadmap-line .wf-memo-roadmap-line-flow{animation:none;display:none}
+ .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc>svg,
+ .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc::after{animation:none;opacity:inherit}
+ .wf-memo-roadmap[data-finished=false] .wf-memo-roadmap-nodes li[data-status=locked] .wf-memo-roadmap-disc::after{opacity:0}
+}
