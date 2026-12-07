@@ -1473,7 +1473,7 @@ body{min-width:0}
 /* Consistent settings controls: one shared visual width and height. */
 .wf-settings-grid .wf-setting-status{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:100%;min-height:0;width:auto;padding:0;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap}
 .wf-setting-status i{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
-.wf-settings-grid .wf-setting-status[data-state=synced]{color:var(--wf-success,#399b81)}
+.wf-settings-grid .wf-setting-status[data-state=synced]{color:var(--accent)}
 .wf-settings-grid .wf-setting-status[data-state=conflict]{color:light-dark(#986315,#e7b768)}
 .wf-settings-grid .wf-setting-status[data-state=pending]{color:var(--muted)}
 /* Align controls by their trailing edge; retain their natural shapes. */
@@ -1543,7 +1543,7 @@ body{min-width:0}
 /* Equal-width preference groups without a redundant frame around the palette. */
 .wf-settings-grid{--settings-preference-width:160px}
 .wf-settings-grid .wf-setting-status,.wf-signed-in .wf-settings-grid .wf-setting-status{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:transparent;font-size:12px;font-weight:600;white-space:nowrap}
-.wf-settings-grid .wf-setting-status[data-state=synced]{color:light-dark(#246c59,#78d7b8);border-color:color-mix(in srgb,currentColor 40%,var(--line))}
+.wf-settings-grid .wf-setting-status[data-state=synced]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .wf-settings-grid .wf-setting-status[data-state=conflict]{border-color:color-mix(in srgb,currentColor 40%,var(--line))}
 @media(min-width:761px){
  .wf-settings-grid .wf-theme-compact,.wf-settings-grid .wf-color-row .wf-color-options{box-sizing:border-box;width:var(--settings-preference-width);height:var(--settings-control-height);min-height:var(--settings-control-height);justify-self:end}
@@ -1809,7 +1809,7 @@ body{min-width:0}
 }
 .wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=synced],
 .wf-signed-in .wf-settings-grid .wf-setting-row>.wf-setting-status[data-state=synced]{
- background:#19734f;
+ background:var(--wf-primary-color);
  color:#fff;
  border-color:transparent;
 }
