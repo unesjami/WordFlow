@@ -351,6 +351,31 @@ describe('bilingual lesson playback',()=>{
   const {spoken}=setup();speakLesson('you','شما',vi.fn(),'lesson');spoken[0].onstart?.();const old=spoken[0].onend;stopSpeech();old?.();vi.advanceTimersByTime(1000);expect(spoken).toHaveLength(1);
  });
  it('reports missing Persian voice rather than speaking with an English voice',()=>{
-  const {spoken,synth}=setup();synth.getVoices=()=>[voice('English','en-US')];const error=vi.fn();speakLesson('you','شما',error,'lesson');spoken[0].onstart?.();spoken[0].onend?.();vi.advanceTimersByTime(120);expect(spoken).toHaveLength(1);expect(error).toHaveBeenCalledWith('Persian audio unavailable on this device.');
+  const {spoken,synth}=setup();synth.getVoices=()=>[voice('English','en-US')];const error=vi.fn();speakLesson('you','شما',error,'lesson');spoken[0].onstart?.();spoken[0].onend?.();vi.advanceTimersByTime(1120);expect(spoken).toHaveLength(1);expect(error).toHaveBeenCalledWith('Persian audio unavailable on this device.');
+ });
+});
+
+describe('lesson audio continuity',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class U{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:()=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:U[]=[];let voices=[voice('English','en-US')];
+  const synth={getVoices:()=>voices,speak:(u:U)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',U);
+  return {spoken,setVoices:(v:SpeechSynthesisVoice[])=>voices=v};
+ }
+ it('waits for late Persian voices before reporting a failure',()=>{
+  const {spoken,setVoices}=setup(),error=vi.fn();speakLesson('you','شما',error,'lesson');
+  spoken[0].onstart?.();spoken[0].onend?.();setVoices([voice('Persian','fa-IR')]);vi.advanceTimersByTime(1120);
+  expect(spoken.map(u=>u.lang)).toEqual(['en-US','fa-IR']);expect(error).not.toHaveBeenCalled();
+ });
+ it('cancels the delayed Persian voice lookup on navigation',()=>{
+  const {spoken,setVoices}=setup();speakLesson('you','شما',vi.fn(),'lesson');spoken[0].onstart?.();spoken[0].onend?.();stopSpeech();setVoices([voice('Persian','fa-IR')]);vi.advanceTimersByTime(2000);expect(spoken).toHaveLength(1);
+ });
+ it('plays the example with the same control after both words',()=>{
+  const {spoken,setVoices}=setup();setVoices([voice('English','en-US'),voice('Persian','fa-IR')]);speakLesson('you','شما',vi.fn(),'lesson',()=>({en:'You are my friend.',fa:'شما دوست من هستید.'}));
+  for(let i=0;i<4;i++){expect(spoken[i]).toBeDefined();spoken[i].onstart?.();spoken[i].onend?.();vi.advanceTimersByTime(120);}
+  expect(spoken.map(u=>u.text)).toEqual(['you','شما','You are my friend.','شما دوست من هستید.']);
  });
 });

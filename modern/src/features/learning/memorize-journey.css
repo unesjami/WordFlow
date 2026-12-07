@@ -183,3 +183,30 @@
  .wf-memo-map .wf-memo-learn-actions>button>svg{width:14px}
 }
 @media(max-width:340px){.wf-memo-map .wf-memo-learn-actions>button{font-size:11px;padding-inline:4px}.wf-memo-map .wf-memo-start{font-size:13px;padding-inline:10px}}
+
+/* The bilingual pair occupies one row, with the only audio control centered. */
+.wf-memo-map .wf-memo-learn-card{width:min(100%,580px);min-height:220px;gap:20px;padding:22px}
+.wf-memo-learn-word{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);align-items:center;justify-items:center;gap:12px;padding:12px 0;min-height:92px}
+.wf-memo-learn-word strong,.wf-memo-learn-word p{min-width:0;overflow-wrap:anywhere;text-align:center}
+.wf-memo-map .wf-memo-learn-word strong,.wf-memo-map .wf-memo-learn-word p{font-size:clamp(20px,3vw,34px);line-height:1.4;font-weight:700}
+.wf-memo-learn-word .wf-memo-learn-audio{position:relative;inset:auto;width:54px;height:54px;min-width:54px;min-height:54px;border-radius:14px;flex:none}
+.wf-memo-learn-audio[data-phase=loading]{color:var(--accent)}
+.wf-memo-audio-ring{position:absolute;inset:3px;border:2px solid transparent;border-top-color:var(--accent);border-radius:11px;animation:wf-memo-audio-spin .85s linear infinite;pointer-events:none}
+@keyframes wf-memo-audio-spin{to{transform:rotate(360deg)}}
+.wf-memo-learn-audio[data-phase=playing] svg{animation:wf-memo-audio-pulse 1.1s ease-in-out infinite}
+@keyframes wf-memo-audio-pulse{50%{opacity:.55}}
+.wf-memo-learn-example>div{gap:8px}
+.wf-memo-learn-example mark{background:transparent;color:var(--accent);font-weight:800}
+.wf-memo-map .wf-memo-learn-example p.wf-memo-example-dari{text-align:right;font-size:15px;font-weight:500;color:var(--ink)}
+.wf-memo-map .wf-memo-learn-actions{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center}
+.wf-memo-learn-actions .wf-memo-previous{margin-inline-end:auto}
+.wf-memo-learn-next{display:flex;align-items:center;gap:12px;margin-inline-start:auto}
+.wf-memo-learn-next .wf-memo-primary{min-width:110px}
+.wf-memo-lesson-audio-note{font-size:11px;line-height:1.4}
+@media(max-width:760px){
+ .wf-memo-map .wf-memo-learn-card{min-height:190px;padding:16px 12px;gap:12px}
+ .wf-memo-learn-word{grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);gap:6px;min-height:70px}
+ .wf-memo-learn-word .wf-memo-learn-audio{width:46px;height:46px;min-width:46px;min-height:46px}
+ .wf-memo-learn-next{gap:6px}.wf-memo-learn-next .wf-memo-primary{min-width:85px}
+}
+@media(prefers-reduced-motion:reduce){.wf-memo-audio-ring,.wf-memo-learn-audio[data-phase=playing] svg{animation:none}}

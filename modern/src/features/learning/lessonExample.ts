@@ -1,4 +1,5 @@
 import type {Word} from '../../domain';
+import {translate,isUntranslatedEcho} from '../../services/translation';
 const common:Record<string,string>={
  'you':'You are my friend.','thank you':'Thank you for your help.','what':'What is your name?','why':'Why are you late?','hi':'Hi, how are you?','hello':'Hello, my name is Sara.','do':'I do my homework every day.','done':'I am done with my work.','no':'No, I do not need help.','yes':'Yes, I can help you.','hill':'We walked up the hill.','conflict':'They solved the conflict peacefully.','to discourage':'I do not want to discourage you.','discourage':'Do not discourage your friends.','mayor':'The mayor visited our school.','bitter':'This coffee tastes bitter.','chores':'I do my chores after school.','collected evidence':'The team collected evidence carefully.','procedures':'Follow the safety procedures.','negotiable':'The price is negotiable.','progress':'You are making good progress.','apple':'I eat an apple every day.','abbreviation':'Dr. is an abbreviation for doctor.','good':'Have a good day.','work':'I work at home.','learn':'We learn new words every day.','help':'Can you help me?','friend':'She is my best friend.','water':'Please drink some water.','book':'I read a book every night.','school':'We go to school together.','practice':'I practice English every day.','machine learning':'Machine learning helps computers recognize patterns.','thank you buddy':'Thank you, buddy, for your help.'
 };
@@ -39,4 +40,41 @@ export async function fetchLessonExample(word:Pick<Word,'en'|'example'>,signal:A
   if(example){if(cache.size>=250)cache.delete(cache.keys().next().value!);cache.set(target,example);}
   return example;
  }catch{return undefined;}
+}
+
+// Exact bilingual pairs for common authored examples. Network translation is
+// only needed for other examples; do not present an untranslated echo as Dari.
+const commonDari:Record<string,string>={"You are my friend.":"شما دوست من هستید.","Thank you for your help.":"از کمک شما تشکر.","What is your name?":"نام شما چیست؟","Why are you late?":"چرا دیر آمدید؟","Hi, how are you?":"سلام، چطور هستید؟","Hello, my name is Sara.":"سلام، نام من سارا است.","I do my homework every day.":"من هر روز کار خانگی‌ام را انجام می‌دهم.","I am done with my work.":"کارم تمام شده است.","No, I do not need help.":"نخیر، به کمک نیاز ندارم.","Yes, I can help you.":"بلی، می‌توانم به شما کمک کنم.","We walked up the hill.":"ما از تپه بالا رفتیم.","They solved the conflict peacefully.":"آن‌ها اختلاف را به‌صورت مسالمت‌آمیز حل کردند.","I do not want to discourage you.":"نمی‌خواهم شما را دلسرد کنم.","Do not discourage your friends.":"دوستان خود را دلسرد نکنید.","The mayor visited our school.":"شاروال از مکتب ما دیدن کرد.","This coffee tastes bitter.":"این قهوه مزهٔ تلخ دارد.","I do my chores after school.":"بعد از مکتب کارهای خانه را انجام می‌دهم.","The team collected evidence carefully.":"تیم شواهد را با دقت جمع‌آوری کرد.","Follow the safety procedures.":"طرزالعمل‌های ایمنی را رعایت کنید.","The price is negotiable.":"قیمت قابل مذاکره است.","You are making good progress.":"شما پیشرفت خوبی می‌کنید.","I eat an apple every day.":"من هر روز یک سیب می‌خورم.","Dr. is an abbreviation for doctor.":"Dr. مخفف کلمهٔ doctor است.","Have a good day.":"روز خوبی داشته باشید.","I work at home.":"من در خانه کار می‌کنم.","We learn new words every day.":"ما هر روز لغات جدید یاد می‌گیریم.","Can you help me?":"می‌توانید به من کمک کنید؟","She is my best friend.":"او بهترین دوست من است.","Please drink some water.":"لطفاً کمی آب بنوشید.","I read a book every night.":"من هر شب یک کتاب می‌خوانم.","We go to school together.":"ما با هم به مکتب می‌رویم.","I practice English every day.":"من هر روز انگلیسی تمرین می‌کنم.","Machine learning helps computers recognize patterns.":"یادگیری ماشینی به کمپیوترها کمک می‌کند الگوها را تشخیص دهند.","Thank you, buddy, for your help.":"رفیق، از کمکت تشکر."};
+export type LessonExample={en:string;fa?:string};
+export function localBilingualExample(word:Pick<Word,'en'|'example'>):LessonExample|undefined{
+ const en=localLessonExample(word);return en?{en,fa:commonDari[en]}:undefined;
+}
+const translatedExamples=new Map<string,string>();
+export async function fetchBilingualExample(word:Pick<Word,'en'|'example'>,signal:AbortSignal):Promise<LessonExample|undefined>{
+ const en=await fetchLessonExample(word,signal);if(!en||signal.aborted)return;
+ const known=commonDari[en]??translatedExamples.get(en);if(known)return {en,fa:known};
+ try{
+  const fa=(await translate(en,'en','fa',signal)).trim();
+  if(signal.aborted)return;
+  if(fa&&/[\p{Script=Arabic}]/u.test(fa)&&!isUntranslatedEcho('en',en,fa)){
+   if(translatedExamples.size>=250)translatedExamples.delete(translatedExamples.keys().next().value!);
+   translatedExamples.set(en,fa);return {en,fa};
+  }
+ }catch{}
+ return signal.aborted?undefined:{en};
+}
+// Highlight exact whole words/phrases (case insensitive), not substrings.
+// Token offsets preserve all punctuation and spacing in the original sentence.
+export function exampleParts(sentence:string,word:string):{text:string;highlight:boolean}[]{
+ const tokens=[...sentence.matchAll(/[\p{L}\p{N}]+(?:['’‘-][\p{L}\p{N}]+)*/gu)],target=normalize(word).split(' ').filter(Boolean);
+ if(!target.length)return [{text:sentence,highlight:false}];
+ const parts:{text:string;highlight:boolean}[]=[];let cursor=0;
+ for(let i=0;i<=tokens.length-target.length;i++){
+  if(!target.every((token,j)=>normalize(tokens[i+j][0])===token))continue;
+  const start=tokens[i].index!,last=tokens[i+target.length-1],end=last.index!+last[0].length;
+  if(start>cursor)parts.push({text:sentence.slice(cursor,start),highlight:false});
+  parts.push({text:sentence.slice(start,end),highlight:true});cursor=end;i+=target.length-1;
+ }
+ if(cursor<sentence.length)parts.push({text:sentence.slice(cursor),highlight:false});
+ return parts;
 }

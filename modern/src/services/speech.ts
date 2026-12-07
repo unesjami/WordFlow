@@ -84,13 +84,14 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    try{player=new Audio(url);player.muted=false;player.volume=1;player.preload='auto';}catch{playNext();return;}audio=player;
    const current=()=>id===request&&audio===player;
    let started=false;
-   const fallback=()=>{if(!current())return;if(started){stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
-   player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current())stopSpeech();},30000);}};
+   const fallback=()=>{if(!current())return;if(started){if(onComplete)fail();else stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
+   player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current()){if(onComplete)fail();else stopSpeech();}},30000);}};
    player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);onComplete?.();}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
    try{void Promise.resolve(player.play()).catch(fallback);}catch{fallback();}
   };playNext();
  };
+ let voiceWaited=false;
  const browser=()=>{
   if(id!==request)return;
   if(browserTried){fail();return;}browserTried=true;
@@ -100,10 +101,14 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
   try{if(synth.paused)synth.resume();}catch{}
   let voices:SpeechSynthesisVoice[]=[];try{voices=preferredVoices(synth.getVoices(),language);}catch{}
   // Never pronounce Persian using an unrelated English fallback voice.
-  if(language==='fa'&&!voices.length){fail();return;}
+  if(language==='fa'&&!voices.length){
+   // The voice catalogue can arrive late, particularly on mobile or first launch.
+   if(!voiceWaited){voiceWaited=true;browserTried=false;timer=setTimeout(browser,1000);return;}
+   fail();return;
+  }
   const remembered=successfulVoice.get(language==='en'?value:'fa:'+value);
   // Prefer natural voices; reuse a previously successful voice among equally ranked choices.
-  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(preferRecorded?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(preferRecorded||onComplete?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
@@ -210,8 +215,21 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
 /** Start in the user's navigation click; speak English, then its Persian meaning.
  * Explicit cancellation invalidates callbacks, so the previous card cannot
  * start another voice after the learner moves to the next card. */
-export function speakLesson(en:string,fa:string,onError:(message:string)=>void,key:string){
+export function speakLesson(en:string,fa:string,onError:(message:string)=>void,key:string,getExample?:()=>{en:string;fa?:string}|undefined){
  stopSpeech();
- const next=()=>{if(fa.trim())speakText(fa,onError,key,false,'fa',()=>{});};
- if(en.trim())speakText(en,message=>{onError(message);next();},key,false,'en',next);else next();
+ // Each segment has a single completion path, and cancellation invalidates
+ // its native and recorded callbacks. Skip a failed segment, not the lesson.
+ const segments:{text:string;language:'en'|'fa'}[]=[{text:en,language:'en'},{text:fa,language:'fa'}];
+ const failed=new Set<'en'|'fa'>();
+ let index=0,addedExample=false;
+ function advance(){
+  if(index>=segments.length&&!addedExample){
+   addedExample=true;const example=getExample?.();
+   if(example){segments.push({text:example.en,language:'en'});if(example.fa)segments.push({text:example.fa,language:'fa'});}
+  }
+  const segment=segments[index++];if(!segment)return;
+  if(!segment.text.trim()||failed.has(segment.language)){advance();return;}
+  speakText(segment.text,message=>{if(!failed.has(segment.language)){failed.add(segment.language);onError(message);}advance();},key,false,segment.language,advance);
+ }
+ advance();
 }
