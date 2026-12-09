@@ -41,9 +41,12 @@ if(typeof window!=='undefined'){
   }
  }catch{}
 }
+export function pronunciationLookupWord(value:string):string|null{
+ const word=value.trim().replace(/^[\s"“‘'([{]+|[\s"”’'.,!?;:)}\]]+$/g,'').toLowerCase();
+ return /^[a-z]+(?:['’-][a-z]+)*$/i.test(word)?word:null;
+}
 async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]>{
- if(!/^[a-z]+(?:['’-][a-z]+)*$/i.test(value))return [];
- const word=value.toLowerCase();const cached=urls.get(word);if(cached)return [...cached];
+ const word=pronunciationLookupWord(value);if(!word)return [];const cached=urls.get(word);if(cached)return [...cached];
  const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word),{signal});
  if(!response.ok)return [];
  const entries=await response.json() as {phonetics?:{audio?:string}[]}[];
@@ -61,6 +64,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
  // A second tap while the same word is starting must not reset its engine.
  if(phase==='loading'&&owner===key&&pendingText===value)return;
  const canceled=cancelPlayback();const id=request;pendingText=value;publish('loading',key);
+ const lookupWord=pronunciationLookupWord(value);
  const browserEngine=typeof window!=='undefined'?window.speechSynthesis:undefined;
  const fail=()=>{if(id!==request)return;stopSpeech();onError(language==='fa'?'Persian audio unavailable on this device.':'Audio temporarily unavailable');};
  let browserTried=false,recordedTried=false;
@@ -68,15 +72,15 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
  const recorded=async()=>{
   if(id!==request)return;
   if(recordedTried||language==='fa'){fail();return;}recordedTried=true;
-  if(!/^[a-z]+(?:['’-][a-z]+)*$/i.test(value)){if(!browserTried)browser();else fail();return;}
+  if(!lookupWord){if(!browserTried)browser();else fail();return;}
   const deadline=Date.now()+7000;
   publish('loading',key);const controller=new AbortController();lookup=controller;
   const timeout=setTimeout(()=>controller.abort(),1800);
   let candidates:string[]=[];
-  const known=successfulAudio.get(value.toLowerCase());
-  try{candidates=known?[known,...(urls.get(value.toLowerCase())??[]).filter(u=>u!==known)]:await dictionaryAudio(value,controller.signal);}catch{}finally{clearTimeout(timeout);if(lookup===controller)lookup=null;}
+  const known=successfulAudio.get(lookupWord);
+  try{candidates=known?[known,...(urls.get(lookupWord)??[]).filter(u=>u!==known)]:await dictionaryAudio(lookupWord,controller.signal);}catch{}finally{clearTimeout(timeout);if(lookup===controller)lookup=null;}
   if(id!==request)return;
-  const remembered=successfulAudio.get(value.toLowerCase());if(remembered)candidates=[remembered,...candidates.filter(u=>u!==remembered)];
+  const remembered=successfulAudio.get(lookupWord);if(remembered)candidates=[remembered,...candidates.filter(u=>u!==remembered)];
   const playNext=()=>{
    if(id!==request)return;
    const url=candidates.shift();if(!url||Date.now()>=deadline){if(!browserTried)browser();else fail();return;}
@@ -85,7 +89,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    const current=()=>id===request&&audio===player;
    let started=false;
    const fallback=()=>{if(!current())return;if(started){if(onComplete)fail();else stopSpeech();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onended=null;player.onerror=null;try{player.pause();player.removeAttribute('src');player.load();}catch{}playNext();};
-   player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(value.toLowerCase(),url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current()){if(onComplete)fail();else stopSpeech();}},30000);}};
+   player.onplaying=()=>{if(current()){started=true;if(successfulAudio.size>=200)successfulAudio.delete(successfulAudio.keys().next().value!);successfulAudio.set(lookupWord,url);clearTimeout(timer);publish('playing',key);timer=setTimeout(()=>{if(current()){if(onComplete)fail();else stopSpeech();}},30000);}};
    player.onended=()=>{if(current()){if(!started){fallback();return;}clearTimeout(timer);audio=null;player.onplaying=null;player.onerror=null;player.onended=null;publish('idle',null);onComplete?.();}};
    player.onerror=fallback;timer=setTimeout(fallback,Math.max(1,Math.min(2200,deadline-Date.now())));
    try{void Promise.resolve(player.play()).catch(fallback);}catch{fallback();}
@@ -203,7 +207,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
   play();
  };
  const begin=()=>{if(id!==request)return;
-  if(preferRecorded&&/^[a-z]+(?:['’-][a-z]+)*$/i.test(value)&&typeof Audio!=='undefined'){void recorded();return;}
+  if(preferRecorded&&lookupWord&&typeof Audio!=='undefined'){void recorded();return;}
   if(browserEngine&&typeof SpeechSynthesisUtterance!=='undefined')browser();else void recorded();
  };
  // Native cancel() is asynchronous on Chromium. Queuing immediately after

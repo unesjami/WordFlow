@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,speakEnglish,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
+import {preferredVoices,pronunciationLookupWord,speakEnglish,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -395,5 +395,38 @@ describe('learner-friendly speech rate',()=>{
   const natural={...voice('Natural English','en-US'),localService:false};const basic=voice('Basic English','en-US');
   const speak=vi.fn();vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[basic,natural],speak,cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false}});vi.stubGlobal('SpeechSynthesisUtterance',class{constructor(public text:string){}});
   speakLearningText('you',vi.fn(),vi.fn(),'learn');expect(speak.mock.calls[0][0]).toMatchObject({rate:.72,voice:natural});
+ });
+});
+
+describe('history pronunciation click reliability',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ it('starts native speech for a history word directly in the click without dictionary lookup',()=>{
+  class U{lang='';onstart?:()=>void;onend?:()=>void;constructor(public text:string){}}
+  const speak=vi.fn(),fetchAudio=vi.fn(()=>new Promise(()=>{}));
+  vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>[voice('Natural English','en-US')],speak,cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false}});
+  vi.stubGlobal('SpeechSynthesisUtterance',U);vi.stubGlobal('Audio',class{});vi.stubGlobal('fetch',fetchAudio);
+  speakEnglish('magnificent!',vi.fn(),'history',false);
+  expect(speak).toHaveBeenCalledTimes(1);expect(speak.mock.calls[0][0].text).toBe('magnificent!');expect(fetchAudio).not.toHaveBeenCalled();
+  speak.mock.calls[0][0].onstart?.();speak.mock.calls[0][0].onend?.();expect(getSpeechState().phase).toBe('idle');
+ });
+ it('normalizes punctuation for a dictionary fallback without treating sentences as a word',()=>{
+  expect(pronunciationLookupWord('“Magnificent!”')).toBe('magnificent');
+  expect(pronunciationLookupWord('well-being.')).toBe('well-being');
+  expect(pronunciationLookupWord("don't!")).toBe("don't");
+  expect(pronunciationLookupWord('national wide')).toBeNull();
+  expect(pronunciationLookupWord('!')).toBeNull();
+ });
+ it('uses a recording for a punctuated history word when native speech is absent',async()=>{
+  vi.stubGlobal('window',{});
+  const fetchAudio=vi.fn().mockResolvedValue({ok:true,json:async()=>[{phonetics:[{audio:'https://api.dictionaryapi.dev/media/pronunciations/en/magnificent.mp3'}]}]});
+  vi.stubGlobal('fetch',fetchAudio);
+  const players:Player[]=[];
+  class Player{muted=true;volume=0;preload='';onplaying:(()=>void)|null=null;onended:(()=>void)|null=null;onerror:(()=>void)|null=null;constructor(public src:string){players.push(this);}play=vi.fn(async()=>{this.onplaying?.();});pause=vi.fn();removeAttribute=vi.fn();load=vi.fn();}
+  vi.stubGlobal('Audio',Player);
+  speakEnglish('magnificent!',vi.fn(),'history',false);
+  await vi.waitFor(()=>expect(players).toHaveLength(1));
+  expect(fetchAudio.mock.calls[0][0]).toBe('https://api.dictionaryapi.dev/api/v2/entries/en/magnificent');
+  expect(getSpeechState()).toEqual({phase:'playing',owner:'history'});
+  players[0].onended?.();expect(getSpeechState().phase).toBe('idle');
  });
 });
