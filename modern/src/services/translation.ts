@@ -45,9 +45,13 @@ export function acceptsDictationResult(requestGeneration:number,currentGeneratio
 }
 // Retain the last successful output only for the same source language.
 // A visible previous translation is not a valid result for the current input.
+export function hasUntranslatedLine(source:Language,text:string,value:string):boolean{
+ const originals=cleanText(text).split('\n'),translated=cleanText(value).split('\n');
+ return isUntranslatedEcho(source,text,value)||(originals.length===translated.length&&originals.some((line,i)=>isUntranslatedEcho(source,line,translated[i])));
+}
 export function translationDisplay(result:TranslationResult|null,source:Language,text:string){
  const clean=text.trim();
- const visible=clean&&result?.source===source&&isTranslationInTarget(result.value,oppositeLanguage(source))&&!isUntranslatedEcho(source,result.text,result.value)?result.value:'';
+ const visible=clean&&result?.source===source&&isTranslationInTarget(result.value,oppositeLanguage(source))&&!hasUntranslatedLine(source,result.text,result.value)?result.value:'';
  const current=visible&&result?.text===clean?visible:'';
  return {visible,current};
 }
@@ -93,13 +97,32 @@ const dariTerms:ReadonlyArray<readonly [string,string]>=[
  ['دانشگاه','پوهنتون'],['دانشجویان','محصلان'],['دانشجو','محصل'],['دانش آموزان','شاگردان'],['دانش‌آموزان','شاگردان'],['دانش آموز','شاگرد'],['دانش‌آموز','شاگرد'],['مدرسه','مکتب'],
  ['خودرو','موتر'],['بیمارستان','شفاخانه'],['داروخانه','دواخانه'],['فرودگاه','میدان هوایی'],['تلفن همراه','موبایل'],['سیب زمینی','کچالو'],['سیب‌زمینی','کچالو'],['گوجه فرنگی','بادنجان رومی'],['گوجه‌فرنگی','بادنجان رومی'],['رایانه','کمپیوتر']
 ];
+// Product names are not spelling errors. Preserve their identity using
+// established or conservative phonetic Dari spellings, not invented meanings.
+const technicalNames:ReadonlyArray<readonly [string,string]>=[
+ ['Splunk Enterprise','اسپلانک انترپرایز'],
+ ['Splunk Cloud Platform','اسپلانک کلود پلتفرم'],
+ ['Splunk','اسپلانک']
+];
+export function knownTechnicalTranslation(text:string,source:Language):string|undefined{
+ const normalized=cleanText(text).toLowerCase();
+ for(const [en,fa] of technicalNames){
+  if(source==='en'&&normalized===en.toLowerCase())return fa;
+  if(source==='fa'&&normalized===fa)return en;
+ }
+}
 export function localizeDari(source:string,translated:string):string{
+ const known=knownTechnicalTranslation(source,'en');if(known)return known;
  const greeting=source.trim().toLowerCase().replace(/[,.!?،؟]+/g,' ').replace(/\s+/g,' ').trim();
  if(/^(?:hi|hello|hey) how are you$/.test(greeting))return 'سلام، چطور هستید؟';
  if(greeting==='how are you')return 'چطور هستید؟';
  if(/^(?:what is|what's) your name$/.test(greeting))return 'نام شما چیست؟';
  if(greeting==='where are you from')return 'شما اهل کجا هستید؟';
  let result=localizeNames(source,translated);
+ for(const [en,fa] of technicalNames){
+  const pattern=new RegExp('\\b'+en+'\\b','gi');
+  if(new RegExp('\\b'+en+'\\b','i').test(source))result=result.replace(pattern,fa);
+ }
  for(const [from,to] of dariTerms){
   const pattern=new RegExp('(?<![\\p{L}\\p{M}\\u200c])'+from+'(?![\\p{L}\\p{M}\\u200c])','gu');
   result=result.replace(pattern,to);
@@ -112,7 +135,7 @@ export function savedTranslation(words:readonly Word[],text:string,source:Langua
  const query=cleanText(text);
  for(let i=words.length-1;i>=0;i--){
   const word=words[i],original=source==='en'?word.en:word.fa,result=source==='en'?word.fa:word.en;
-  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result)&&isTranslationInTarget(result,oppositeLanguage(source))&&!isUntranslatedEcho(source,original,result))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
+  if(cleanText(original)===query&&result.trim()&&linePattern(original)===linePattern(result)&&isTranslationInTarget(result,oppositeLanguage(source))&&!hasUntranslatedLine(source,original,result))return source==='en'?query.split('\n').map((line,i)=>line?localizeDari(line,cleanText(result).split('\n')[i]):'').join('\n'):result;
  }
 }
 export async function translate(text:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
@@ -176,6 +199,7 @@ async function translateLongLine(line:string,source:Language,target:Language,sig
 }
 async function translateLine(clean:string,source:Language,target:Language,signal?:AbortSignal):Promise<string>{
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+ const known=knownTechnicalTranslation(clean,source);if(known)return known;
  const q=encodeURIComponent(clean);
  const providers=[
  {url:'https://translate.googleapis.com/translate_a/single?client=gtx&sl='+source+'&tl='+target+'&dt=t&q='+q,parse:(d:any)=>Array.isArray(d?.[0])?d[0].map((part:any)=>typeof part?.[0]==='string'?part[0]:'').join(''):''},
@@ -187,7 +211,7 @@ async function translateLine(clean:string,source:Language,target:Language,signal
   const controllers=new Set<AbortController>();
   let settled=false,secondaryStarted=false,failed=0;
   let hedge:ReturnType<typeof setTimeout>|undefined,deadline:ReturnType<typeof setTimeout>|undefined;
-  let grace:ReturnType<typeof setTimeout>|undefined,secondaryResult:string|undefined,primaryFailed=false;
+  let grace:ReturnType<typeof setTimeout>|undefined,secondaryResult:string|undefined,echoResult:string|undefined,primaryFailed=false;
   function finish(result?:string,error?:Error){
    if(settled)return;settled=true;clearTimeout(hedge);clearTimeout(deadline);clearTimeout(grace);
    signal?.removeEventListener('abort',abort);controllers.forEach(c=>c.abort());controllers.clear();
@@ -213,9 +237,18 @@ async function translateLine(clean:string,source:Language,target:Language,signal
      if(!value||!isTranslationInTarget(value,target))throw Error('Invalid translation for target language');
      values.push(value);
     }
-    const result=values.join(' ');
+    const joined=values.join(' ');
+    const result=target==='fa'?localizeDari(clean,joined):joined;
     if(!result)throw Error('Empty translation');
     if(settled)return;
+    // An unchanged response is inconclusive, not a spelling judgment. Try
+    // the other provider before returning an explicitly unverified echo.
+    if(isUntranslatedEcho(source,clean,result)){
+     echoResult=result;throw Error('Unverified translation');
+    }
+    // An English-only answer to substantive English input is not Dari,
+    // even if a provider returns a different English phrase.
+    if(target==='fa'&&/[A-Za-z]/.test(clean)&&!Array.from(result).some(c=>/\p{Script=Arabic}/u.test(c)&&/\p{L}/u.test(c)))throw Error('Invalid Dari translation');
     if(index===0||primaryFailed){finish(result);return;}
     secondaryResult=result;
     // A short grace period preserves the primary service when both are fast.
@@ -224,12 +257,12 @@ async function translateLine(clean:string,source:Language,target:Language,signal
     if(settled)return;
     failed++;
     if(index===0){primaryFailed=true;if(secondaryResult){finish(secondaryResult);return;}startSecondary();}
-    if(failed===2)finish();
+    if(failed===2)finish(echoResult);
    }finally{controllers.delete(controller);}
   }
   signal?.addEventListener('abort',abort,{once:true});
   hedge=setTimeout(startSecondary,1000);
-  deadline=setTimeout(()=>finish(secondaryResult),7500);
+  deadline=setTimeout(()=>finish(secondaryResult??echoResult),7500);
   void run(0);
  });
 }

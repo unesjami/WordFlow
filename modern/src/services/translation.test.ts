@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,updateTranslationDrafts,acceptsDictationResult,isTranslationInTarget,isUntranslatedEcho} from './translation';
+import {translate,savedTranslation,translationDisplay,localizeNames,localizeDari,TRANSLATION_LIMIT,splitProviderText,inputLanguage,switchTranslationDirection,updateTranslationDrafts,acceptsDictationResult,isTranslationInTarget,isUntranslatedEcho,hasUntranslatedLine,knownTechnicalTranslation} from './translation';
 const response=(value:unknown)=>({ok:true,json:async()=>value}) as Response;
 describe('fast translation fallback',()=>{
  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
@@ -92,9 +92,9 @@ describe('5000 character translation input',()=>{
   const requests:string[]=[];
   vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
    const q=new URL(url).searchParams.get('q')!;requests.push(q);
-   return response([[[q]]]);
+   return response([[[q.replace(/word/g,'واژه')]]]);
   }));
-  expect(await translate(input,'en','fa')).toBe(input);
+  expect(await translate(input,'en','fa')).toBe(input.replace(/word/g,'واژه'));
   expect(requests.join(' ')).toBe(input);
   expect(requests.length).toBeGreaterThan(1);
  });
@@ -156,7 +156,7 @@ describe('translation direction and input language',()=>{
  });
 });
 
-describe('untranslated input and spelling warnings',()=>{
+describe('unverified translations without spelling judgments',()=>{
  it('does not display or accept echoed gibberish as a translation',()=>{
   const input='milisioze asdfas';
   expect(isUntranslatedEcho('en',input,input)).toBe(true);
@@ -217,5 +217,39 @@ describe('live translator clear and request isolation',()=>{
  });
  it('bounds an old draft to the input character limit',()=>{
   expect(switchTranslationDirection('fa','سلام',null,'en','a'.repeat(TRANSLATION_LIMIT+1)).text.length).toBe(TRANSLATION_LIMIT);
+ });
+});
+
+describe('technical names and unverified provider responses',()=>{
+ afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+ it('transliterates Splunk Enterprise without a network request in either direction',async()=>{
+  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+  expect(await translate('Splunk Enterprise','en','fa')).toBe('اسپلانک انترپرایز');
+  expect(await translate('اسپلانک انترپرایز','fa','en')).toBe('Splunk Enterprise');
+  expect(knownTechnicalTranslation('splunk enterprise','en')).toBe('اسپلانک انترپرایز');
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('localizes retained product names inside an otherwise translated sentence',()=>{
+  expect(localizeDari('I use Splunk Enterprise','من از Splunk Enterprise استفاده می‌کنم')).toBe('من از اسپلانک انترپرایز استفاده می‌کنم');
+ });
+ it('uses the second provider when the first merely echoes the source',async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(response([[['wonderful']]])).mockResolvedValueOnce(response({responseStatus:200,responseData:{translatedText:'عالی'}}));
+  vi.stubGlobal('fetch',fetch);expect(await translate('wonderful','en','fa')).toBe('عالی');expect(fetch).toHaveBeenCalledTimes(2);
+ });
+ it('does not confuse a different English-only phrase with Dari',async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(response([[['very good']]])).mockResolvedValueOnce(response({responseStatus:200,responseData:{translatedText:'عالی'}}));
+  vi.stubGlobal('fetch',fetch);expect(await translate('wonderful','en','fa')).toBe('عالی');
+ });
+ it('retains an unverified echo only internally if both providers echo',async()=>{
+  const input='unrecognizedxyz';
+  const fetch=vi.fn().mockResolvedValueOnce(response([[[input]]])).mockResolvedValueOnce(response({responseStatus:200,responseData:{translatedText:input}}));
+  vi.stubGlobal('fetch',fetch);const value=await translate(input,'en','fa');
+  expect(fetch).toHaveBeenCalledTimes(2);expect(translationDisplay({source:'en',text:input,value},'en',input)).toEqual({visible:'',current:''});
+ });
+ it('does not promote a partially echoed multiline result to a saved pair',()=>{
+  const text='Hello\nunknownxyz',value='سلام\nunknownxyz';
+  expect(hasUntranslatedLine('en',text,value)).toBe(true);
+  expect(translationDisplay({source:'en',text,value},'en',text)).toEqual({visible:'',current:''});
+  expect(savedTranslation([{en:text,fa:value,timestamp:1,kept:false}],text,'en')).toBeUndefined();
  });
 });
