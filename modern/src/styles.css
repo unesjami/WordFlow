@@ -2047,10 +2047,3 @@ html[data-theme=dark] .wf-launch img{filter:invert(1)}
 .wf-recovery{display:grid;place-items:center;min-height:220px;width:100%;height:100%;background:var(--bg);color:var(--ink)}
 #root>.wf-recovery{min-height:100dvh}
 
-/* Secondary dictionary senses never replace the primary translation or
-   appear on phrases. Use the existing theme and a compact typography scale. */
-.wf-live-meanings{display:grid;gap:4px;min-width:0;padding:9px 0 4px;border-top:1px solid var(--line);color:var(--ink);cursor:text;user-select:text}
-.wf-live-meanings-label{font-size:11px;font-weight:650;color:var(--muted)}
-.wf-live-meanings-values{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
-.wf-live-meanings[dir=rtl]{text-align:right}
-@media(max-width:760px){.wf-live-meanings{padding-block:6px 3px}.wf-live-meanings-values{font-size:13px}}

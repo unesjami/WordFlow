@@ -293,3 +293,8 @@ export async function fetchWordMeanings(text:string,source:Language,signal:Abort
   return result;
  }catch{return [];}
 }
+
+/** Presentation only: keep the primary translation intact for saving and swapping. */
+export function formatWordMeanings(text:string,source:Language,primary:string,values:readonly string[]):string{
+ return [primary,...alternativeMeanings(text,source,primary,values)].join(source==='en'?'، ':', ');
+}
