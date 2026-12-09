@@ -58,7 +58,12 @@ async function dictionaryAudio(value:string,signal:AbortSignal):Promise<string[]
 export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},key:string|null=null,preferRecorded=false){
  speakText(text,onError,key,preferRecorded,'en');
 }
-function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void,learning=false){
+/** History clicks prioritize first-click reliability over a network voice.
+ * A start event alone is not proof that audio actually played. */
+export function speakHistory(text:string,onError:(message:string)=>void,key:string){
+ speakText(text,onError,key,false,'en',undefined,false,true);
+}
+function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void,learning=false,history=false){
 
  const value=text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();if(!value)return;
  // A second tap while the same word is starting must not reset its engine.
@@ -111,8 +116,9 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    fail();return;
   }
   const remembered=successfulVoice.get(language==='en'?value:'fa:'+value);
+  const historyRemembered=history?successfulVoice.get('history:preferred'):undefined;
   // Prefer natural voices; reuse a previously successful voice among equally ranked choices.
-  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(!learning&&(preferRecorded||onComplete)?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
+  voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(history?Number(b.voiceURI===historyRemembered)-Number(a.voiceURI===historyRemembered):0)||(!learning&&(history||preferRecorded||onComplete)?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
   const primary=voices.slice(0,3);
   const localFallback=voices.find(voice=>voice.localService&&!primary.includes(voice));
@@ -141,10 +147,13 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    const current=()=>id===request&&active===utterance;
    // Never replay an utterance that already produced speech. Only recover
    // before playback begins, otherwise the learner hears multiple voices.
-   let started=false;
-   const fallback=(retryCold=false)=>{
+   let started=false,boundarySeen=false;
+   let playbackStartedAt=0,idleSince:number|null=null;
+   const likelySilent=()=>history&&started&&!boundarySeen&&performance.now()-playbackStartedAt<180;
+   const fallback=(retryCold=false,earlySilent=false)=>{
     if(!current())return;
-    if(started){if(onComplete)fail();else stopSpeech();return;}
+    if(started&&!earlySilent&&!likelySilent()){if(onComplete)fail();else stopSpeech();return;}
+    if(history&&historyRemembered===voice?.voiceURI)successfulVoice.delete('history:preferred');
     // A cold engine may acknowledge a request without producing audio.
     // Retry the same voice once before trying a different one.
     if(retryCold&&!retriedCold.has(voiceKey)){
@@ -158,10 +167,9 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
     // Allow the cancel event to settle before queuing another utterance.
     timer=setTimeout(()=>{if(id===request){if(!retryCold)refreshChoices();play();}},120);
    };
-   let playbackStartedAt=0,idleSince:number|null=null;
    const complete=()=>{
     if(!current())return;
-    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(language==='en'?value:'fa:'+value,voice.voiceURI);}
+    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(language==='en'?value:'fa:'+value,voice.voiceURI);if(history)successfulVoice.set('history:preferred',voice.voiceURI);}
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onboundary=null;utterance.onend=null;utterance.onerror=null;
     publish('idle',null);onComplete?.();
@@ -172,22 +180,27 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
     if(!current())return;
     const now=performance.now();
     if(synth.speaking===false&&synth.pending===false&&!synth.paused){
+     // The watchdog must not certify an engine that immediately became idle.
+     if(history&&!boundarySeen&&now-playbackStartedAt<360){fallback(true,true);return;}
      idleSince??=now;
      if(now-idleSince>=350){complete();return;}
-    }else idleSince=null;
+    }else{idleSince=null;if(history&&phase==='loading')publish('playing',key);}
     if(now-playbackStartedAt>=Math.min(90000,Math.max(12000,value.length*180))){if(onComplete)fail();else stopSpeech();return;}
     timer=setTimeout(watchPlayback,200);
    };
-   const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);publish('playing',key);timer=setTimeout(watchPlayback,300);}};
-   utterance.onstart=markStarted;utterance.onboundary=markStarted;
-   utterance.onend=()=>{
+   const markStarted=()=>{if(current()&&!started){started=true;cancelSettlesAt=0;playbackStartedAt=performance.now();clearTimeout(timer);if(!history)publish('playing',key);timer=setTimeout(watchPlayback,300);}};
+   utterance.onstart=markStarted;utterance.onboundary=()=>{if(!current())return;boundarySeen=true;markStarted();if(history&&phase==='loading')publish('playing',key);};
+   utterance.onend=(event)=>{
     if(!current())return;
     // An end event alone cannot confirm playback, even after a long delay.
     // Recover if the engine never emitted a start or boundary.
     if(!started){fallback(true);return;}
+    // Some native voices report start followed by a near-zero duration end.
+    // Retry once automatically, rather than flashing a false playing state.
+    if(history&&!boundarySeen&&performance.now()-playbackStartedAt<180&&(!event||!Number.isFinite(event.elapsedTime)||event.elapsedTime<.18)){fallback(true,true);return;}
     complete();
    };
-   utterance.onerror=()=>fallback();
+   utterance.onerror=()=>fallback(history&&(!started||likelySilent()),likelySilent());
    // Do not treat the engine's speaking flag as evidence of audible speech.
    // Once the browser has emitted start/boundary, never restart this request.
    const watchStartup=()=>{

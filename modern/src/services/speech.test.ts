@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,pronunciationLookupWord,speakEnglish,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
+import {preferredVoices,pronunciationLookupWord,speakEnglish,speakHistory,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -428,5 +428,49 @@ describe('history pronunciation click reliability',()=>{
   expect(fetchAudio.mock.calls[0][0]).toBe('https://api.dictionaryapi.dev/api/v2/entries/en/magnificent');
   expect(getSpeechState()).toEqual({phase:'playing',owner:'history'});
   players[0].onended?.();expect(getSpeechState().phase).toBe('idle');
+ });
+});
+
+describe('history native false-start recovery',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(){
+  vi.useFakeTimers();
+  class U{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onend?:(event?:{elapsedTime:number})=>void;onerror?:()=>void;onboundary?:()=>void;constructor(public text:string){}}
+  const spoken:U[]=[];
+  const local=voice('History test local','en-US'),remote={...voice('History test Natural English','en-US'),localService:false};
+  const synth={getVoices:()=>[remote,local],speaking:false,pending:false,paused:false,resume:vi.fn(),cancel:vi.fn(()=>{synth.speaking=false;}),speak:vi.fn((u:U)=>{spoken.push(u);synth.speaking=true;})};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',U);
+  return {spoken,synth,local,remote};
+ }
+ it('prefers a local voice and retries a silent start/end from one click',()=>{
+  const {spoken,synth,local}=setup();const error=vi.fn();
+  speakHistory('History apple',error,'history');
+  expect(spoken[0].voice).toBe(local);
+  spoken[0].onstart?.();expect(getSpeechState().phase).toBe('loading');
+  synth.speaking=false;spoken[0].onend?.({elapsedTime:0});
+  vi.advanceTimersByTime(120);expect(spoken).toHaveLength(2);
+  spoken[1].onstart?.();spoken[1].onboundary?.();expect(getSpeechState().phase).toBe('playing');
+  synth.speaking=false;spoken[1].onend?.({elapsedTime:.7});
+  expect(getSpeechState().phase).toBe('idle');expect(error).not.toHaveBeenCalled();
+ });
+ it('moves to another voice after the same voice fails twice',()=>{
+  const {spoken,synth,remote}=setup();speakHistory('History banana',vi.fn(),'history');
+  for(let i=0;i<2;i++){spoken[i].onstart?.();synth.speaking=false;spoken[i].onend?.({elapsedTime:0});vi.advanceTimersByTime(120);}
+  expect(spoken).toHaveLength(3);expect(spoken[2].voice).toBe(remote);
+ });
+ it('does not replay a short but genuinely completed pronunciation',()=>{
+  const {spoken,synth}=setup();speakHistory('go',vi.fn(),'history');
+  spoken[0].onstart?.();spoken[0].onboundary?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:.1});
+  vi.advanceTimersByTime(1000);expect(spoken).toHaveLength(1);expect(getSpeechState().phase).toBe('idle');
+ });
+ it('recovers an engine that starts then becomes idle without an end event',()=>{
+  const {spoken,synth}=setup();speakHistory('History cherry',vi.fn(),'history');
+  spoken[0].onstart?.();synth.speaking=false;vi.advanceTimersByTime(420);
+  expect(spoken).toHaveLength(2);
+ });
+ it('cancels all pending recovery when the user leaves the history row',()=>{
+  const {spoken,synth}=setup();speakHistory('History pear',vi.fn(),'history');
+  spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:0});
+  stopSpeechForOwner('history');vi.advanceTimersByTime(1000);expect(spoken).toHaveLength(1);expect(getSpeechState().phase).toBe('idle');
  });
 });
