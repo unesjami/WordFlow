@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {preferredVoices,pronunciationLookupWord,speakEnglish,speakHistory,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
+import {preferredVoices,pronunciationLookupWord,speakEnglish,speakHistory,speakPersian,speakLesson,speakLearningText,stopSpeech,stopSpeechForOwner,getSpeechState} from './speech';
 import {saveWord} from '../features/vocabulary/model';
 const voice=(name:string,lang:string)=>({name,lang,voiceURI:name,default:false,localService:true} as SpeechSynthesisVoice);
 describe('pronunciation compatibility',()=>{
@@ -472,5 +472,37 @@ describe('history native false-start recovery',()=>{
   const {spoken,synth}=setup();speakHistory('History pear',vi.fn(),'history');
   spoken[0].onstart?.();synth.speaking=false;spoken[0].onend?.({elapsedTime:0});
   stopSpeechForOwner('history');vi.advanceTimersByTime(1000);expect(spoken).toHaveLength(1);expect(getSpeechState().phase).toBe('idle');
+ });
+});
+
+describe('Persian and Dari pronunciation controls',()=>{
+ afterEach(()=>{stopSpeech();vi.useRealTimers();vi.unstubAllGlobals();});
+ function setup(voices:SpeechSynthesisVoice[]){
+  vi.useFakeTimers();
+  class U{lang='';voice?:SpeechSynthesisVoice;onstart?:()=>void;onboundary?:()=>void;onend?:(e?:{elapsedTime:number})=>void;onerror?:()=>void;constructor(public text:string){}}
+  const spoken:U[]=[];
+  const synth={getVoices:()=>voices,speak:(u:U)=>spoken.push(u),cancel:vi.fn(),resume:vi.fn(),speaking:false,pending:false,paused:false};
+  vi.stubGlobal('window',{speechSynthesis:synth});vi.stubGlobal('SpeechSynthesisUtterance',U);
+  return {spoken,synth};
+ }
+ it('prefers Dari when both Persian and English voices are installed',()=>{
+  const dari=voice('Dari voice','fa-AF'),persian=voice('Persian voice','fa-IR');
+  const {spoken}=setup([voice('English','en-US'),persian,dari]);
+  speakPersian('سلام',vi.fn(),'translate-fa');
+  expect(spoken[0]).toMatchObject({text:'سلام',lang:'fa-AF',voice:dari});
+  spoken[0].onstart?.();spoken[0].onboundary?.();spoken[0].onend?.({elapsedTime:.6});expect(getSpeechState().phase).toBe('idle');
+ });
+ it('plays a Persian history entry with Persian when Dari is not installed',()=>{
+  const persian=voice('Persian voice','fa-IR');const {spoken}=setup([voice('English','en-US'),persian]);
+  speakHistory('من خوب هستم.',vi.fn(),'history-fa','fa');expect(spoken[0]).toMatchObject({text:'من خوب هستم.',lang:'fa-IR',voice:persian});
+ });
+ it('never reads Persian using an English voice when no Persian voice exists',()=>{
+  const {spoken}=setup([voice('English','en-US')]);const error=vi.fn();
+  speakPersian('سلام',error,'translate-fa');vi.advanceTimersByTime(1000);
+  expect(spoken).toHaveLength(0);expect(error).toHaveBeenCalledWith('Persian audio unavailable on this device.');expect(getSpeechState().phase).toBe('idle');
+ });
+ it('retries a silent Persian start without requiring another click',()=>{
+  const {spoken}=setup([voice('Persian voice','fa-IR')]);speakHistory('سلام',vi.fn(),'history-fa','fa');
+  spoken[0].onstart?.();spoken[0].onend?.({elapsedTime:0});vi.advanceTimersByTime(120);expect(spoken).toHaveLength(2);expect(spoken[1].lang).toBe('fa-IR');
  });
 });

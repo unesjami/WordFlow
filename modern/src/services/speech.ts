@@ -60,8 +60,12 @@ export function speakEnglish(text:string,onError:(message:string)=>void=()=>{},k
 }
 /** History clicks prioritize first-click reliability over a network voice.
  * A start event alone is not proof that audio actually played. */
-export function speakHistory(text:string,onError:(message:string)=>void,key:string){
- speakText(text,onError,key,false,'en',undefined,false,true);
+export function speakHistory(text:string,onError:(message:string)=>void,key:string,language:'en'|'fa'='en'){
+ speakText(text,onError,key,false,language,undefined,false,true);
+}
+/** Use the device's Dari voice first, then a compatible Persian voice. */
+export function speakPersian(text:string,onError:(message:string)=>void=()=>{},key:string|null=null){
+ speakText(text,onError,key,false,'fa',undefined,false,true);
 }
 function speakText(text:string,onError:(message:string)=>void,key:string|null,preferRecorded:boolean,language:'en'|'fa',onComplete?:()=>void,learning=false,history=false){
 
@@ -116,7 +120,8 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    fail();return;
   }
   const remembered=successfulVoice.get(language==='en'?value:'fa:'+value);
-  const historyRemembered=history?successfulVoice.get('history:preferred'):undefined;
+  const historyVoiceKey='history:preferred:'+language;
+  const historyRemembered=history?successfulVoice.get(historyVoiceKey):undefined;
   // Prefer natural voices; reuse a previously successful voice among equally ranked choices.
   voices.sort((a,b)=>(language==='fa'?(Number(/^fa[-_]af$/i.test(b.lang))-Number(/^fa[-_]af$/i.test(a.lang)))*1000:0)||(history?Number(b.voiceURI===historyRemembered)-Number(a.voiceURI===historyRemembered):0)||(!learning&&(history||preferRecorded||onComplete)?Number(b.localService)-Number(a.localService):0)||score(b)-score(a)||Number(b.voiceURI===remembered)-Number(a.voiceURI===remembered)||Number(b.localService)-Number(a.localService));
   // The implicit English voice also works when the initial voice list is empty.
@@ -153,7 +158,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    const fallback=(retryCold=false,earlySilent=false)=>{
     if(!current())return;
     if(started&&!earlySilent&&!likelySilent()){if(onComplete)fail();else stopSpeech();return;}
-    if(history&&historyRemembered===voice?.voiceURI)successfulVoice.delete('history:preferred');
+    if(history&&historyRemembered===voice?.voiceURI)successfulVoice.delete(historyVoiceKey);
     // A cold engine may acknowledge a request without producing audio.
     // Retry the same voice once before trying a different one.
     if(retryCold&&!retriedCold.has(voiceKey)){
@@ -169,7 +174,7 @@ function speakText(text:string,onError:(message:string)=>void,key:string|null,pr
    };
    const complete=()=>{
     if(!current())return;
-    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(language==='en'?value:'fa:'+value,voice.voiceURI);if(history)successfulVoice.set('history:preferred',voice.voiceURI);}
+    if(voice){if(successfulVoice.size>=200)successfulVoice.delete(successfulVoice.keys().next().value!);successfulVoice.set(language==='en'?value:'fa:'+value,voice.voiceURI);if(history)successfulVoice.set(historyVoiceKey,voice.voiceURI);}
     clearTimeout(timer);active=null;
     utterance.onstart=null;utterance.onboundary=null;utterance.onend=null;utterance.onerror=null;
     publish('idle',null);onComplete?.();

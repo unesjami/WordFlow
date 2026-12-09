@@ -2056,3 +2056,9 @@ html[data-theme=dark] .wf-launch img{filter:invert(1)}
 @media(max-width:760px){
  .wf-library-panel .wf-entry-persian{padding-inline-start:calc(var(--entry-control,32px) + var(--entry-gap,4px))}
 }
+
+/* Matching pronunciation controls on the two sides of translation history. */
+.wf-library-panel .wf-entry-line.wf-entry-persian{grid-template-columns:minmax(0,1fr) var(--entry-control,32px);gap:var(--entry-gap,4px)}
+.wf-library-panel .wf-entry-persian>.wf-pronounce{width:var(--entry-control,32px);height:var(--entry-control,32px);min-width:var(--entry-control,32px);min-height:var(--entry-control,32px);display:grid;place-items:center;padding:0;border:0;border-radius:8px;box-shadow:none;background:transparent;color:var(--muted);flex:none}
+.wf-library-panel .wf-entry-persian>.wf-pronounce:is(:hover,[data-phase=playing],[data-phase=loading]){color:var(--accent);background:transparent}
+@media(pointer:coarse){.wf-library-panel .wf-entry-persian>.wf-pronounce{min-height:44px;height:44px}}
