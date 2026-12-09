@@ -1,4 +1,5 @@
 import type {Word} from '../domain';
+import {preferredWordMeaning} from './wordMeanings';
 export const TRANSLATION_LIMIT=5000;
 export type Language='en'|'fa';
 export type TranslationResult={source:Language;text:string;value:string};
@@ -142,6 +143,7 @@ export async function translate(text:string,source:Language,target:Language,sign
  const clean=cleanText(text);
  if(!clean||text.length>TRANSLATION_LIMIT||source===target)throw new Error('Enter 1–'+TRANSLATION_LIMIT+' characters in the source language.');
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+ const preferred=preferredWordMeaning(text,source);if(preferred)return preferred;
  const lines=clean.split('\n'),results=Array<string>(lines.length).fill('');
  const controller=new AbortController(),abort=()=>controller.abort();
  signal?.addEventListener('abort',abort,{once:true});
