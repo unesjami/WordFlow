@@ -11,22 +11,18 @@ export function removeWordReference(words:Word[],word:Word):{words:Word[];index:
 
 export function setMemorizeItem(words:Word[],word:Word,memorize:boolean):Word[]{if(memorize&&!canMemorize(word.en,word.fa))return words;return words.map(item=>item===word?{...item,memorize}:item);}
 
-// Coalesce intermediate results from one live draft. Never overwrite an
-// existing history item or any item that has been selected for learning.
-export function upsertLiveTranslation(words:Word[],en:string,fa:string,previous:Word|null,memorize=false):{words:Word[];word:Word;owned:boolean}{
+// Once saved, a translation is a separate history record. Editing the live
+// input must never replace any prior translation, even an unmemorized one.
+export function upsertLiveTranslation(words:Word[],en:string,fa:string,_previous:Word|null,memorize=false):{words:Word[];word:Word;owned:boolean}{
  en=en.trim();fa=fa.trim();if(!en||!fa)throw Error('Both languages are required.');
  memorize=memorize&&canMemorize(en,fa);
  const existing=words.find(w=>w.en===en&&w.fa===fa);
  if(existing){
   if(existing.historyHidden||(memorize&&!isMemorizeItem(existing))){const word={...existing,historyHidden:false,memorize:memorize||isMemorizeItem(existing)};return {words:words.map(w=>w===existing?word:w),word,owned:false};}
-  return {words,word:existing,owned:existing===previous&&!isMemorizeItem(existing)};
+  return {words,word:existing,owned:false};
  }
- if(previous&&words.includes(previous)&&!previous.historyHidden&&!isMemorizeItem(previous)&&!previous.review){
-  const word={...previous,en,fa,kind:classifyText(en),memorize};
-  return {words:words.map(w=>w===previous?word:w),word,owned:!memorize};
- }
- const word:Word={en,fa,kept:false,memorize,timestamp:Date.now(),kind:classifyText(en)};
- return {words:[...words,word],word,owned:!memorize};
+  const word:Word={en,fa,kept:false,memorize,timestamp:Date.now(),kind:classifyText(en)};
+ return {words:[...words,word],word,owned:false};
 }
 
 export function historyItems(words:readonly Word[]):Word[]{return words.filter(w=>!w.historyHidden);}

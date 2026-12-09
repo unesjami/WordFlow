@@ -21,7 +21,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
  const selectedPane=source;
  const languageDrafts=useRef<Record<Language,string>>({en:'',fa:''});
  const pendingFocus=useRef<{language:Language;caret:number}|null>(null);
- const draft=useRef<Word|null>(null),lastSaved=useRef(''),session=useRef(0),revision=useRef(0),editorGeneration=useRef(0),lock=useRef(false);
+ const lastSaved=useRef(''),session=useRef(0),revision=useRef(0),editorGeneration=useRef(0),lock=useRef(false);
  const wordsRef=useRef(words),saveRef=useRef(onSave);
  wordsRef.current=words;saveRef.current=onSave;
  const englishRef=useRef<HTMLTextAreaElement>(null),persianRef=useRef<HTMLTextAreaElement>(null);
@@ -106,7 +106,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   void tick();
   return()=>{clearTimeout(timer);controller.abort();};
  },[voice.listening,retry]);
- useLayoutEffect(()=>{session.current++;draft.current=null;lastSaved.current=key;},[historyReset]);
+ useLayoutEffect(()=>{session.current++;lastSaved.current=key;},[historyReset]);
  useEffect(()=>{
   const current=++revision.current;
   if(dictating){wasDictating.current=true;return;}
@@ -163,7 +163,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   // Whitespace-only input is an explicit clear, even if already empty.
   if(!nextClean){
    revision.current++;editorGeneration.current++;session.current++;
-   draft.current=null;lastSaved.current='';pendingFocus.current=null;
+   lastSaved.current='';pendingFocus.current=null;
    latest.current={source:language,clean:'',result:null,composing:false};
    saveState.current={...saveState.current,key:''};
    setResult(null);setSource(language);setText(next);setStatus('idle');return;
@@ -188,7 +188,7 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   if(changed.text.trim())languageDrafts.current=updateTranslationDrafts(languageDrafts.current,next,changed.text);
   latest.current={source:changed.source,clean:changed.text.trim(),result:changed.result,composing:false};
   if(!changed.result)saveState.current={...saveState.current,key:''};
-  if(!changed.result){session.current++;draft.current=null;lastSaved.current='';}
+  if(!changed.result){session.current++;lastSaved.current='';}
   pendingFocus.current={language:next,caret:changed.text.length};
   setSource(changed.source);setText(changed.text);setResult(changed.result);
   setStatus(changed.result?'ready':changed.text.trim()?'loading':'idle');
@@ -198,13 +198,13 @@ export function LiveTranslator({historyReset,words,canSave,onSave,onCopy,copied,
   if(!key||saveState.current.key!==key||!saveState.current.canSave||saveState.current.dictating||lock.current||(memorize&&!eligible)||(!memorize&&lastSaved.current===key))return;
   const current=session.current;lock.current=true;setSaving(true);
   try{
-   const saved=await saveRef.current(pair.en,pair.fa,draft.current,memorize);
-   if(saved&&session.current===current){draft.current=saved.owned?saved.word:null;lastSaved.current=key;}
+   const saved=await saveRef.current(pair.en,pair.fa,null,memorize);
+   if(saved&&session.current===current){lastSaved.current=key;}
   }catch{onError('Could not save translation. Try again.');}
   finally{lock.current=false;setSaving(false);}
  }
- // A quiet completed translation is kept in history; subsequent edits replace
- // this draft until the user clears it or selects it for Memorize.
+ // Save a settled translation as an independent history record. Subsequent
+ // edits may add a new pair but cannot mutate the previous saved pair.
  useEffect(()=>{
   if(!key||!canSave||saving||voice.listening||lastSaved.current===key)return;
   const scheduledRevision=revision.current,scheduledHistory=historyReset;

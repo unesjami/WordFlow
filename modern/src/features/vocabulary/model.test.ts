@@ -6,10 +6,25 @@ describe('vocabulary',()=>{it('searches both languages and tags',()=>{for(const 
 
 import {upsertLiveTranslation} from './model';
 describe('live translation history',()=>{
- it('coalesces revisions of an unfinished draft into one history item',()=>{
+ it('appends a changed translation without replacing the previous saved item',()=>{
   const first=upsertLiveTranslation([],'App','برنامه',null);
   const second=upsertLiveTranslation(first.words,'Apple','سیب',first.word);
-  expect(second.words).toHaveLength(1);expect(second.word.en).toBe('Apple');expect(second.word.timestamp).toBe(first.word.timestamp);
+  expect(second.words).toHaveLength(2);expect(second.words[0]).toBe(first.word);
+  expect(second.words[0]).toMatchObject({en:'App',fa:'برنامه'});expect(second.word.en).toBe('Apple');
+  expect(first.words).toHaveLength(1);expect(second.owned).toBe(false);
+ });
+ it('keeps a chain of distinct edits as independent records',()=>{
+  const first=upsertLiveTranslation([],'magnificent!','باشکوه',null);
+  const second=upsertLiveTranslation(first.words,'magnificent','باشکوه',first.word);
+  const third=upsertLiveTranslation(second.words,'wonderful','عالی',second.word);
+  expect(third.words.map(w=>w.en)).toEqual(['magnificent!','magnificent','wonderful']);
+  expect(third.words[0]).toBe(first.word);expect(third.words[1]).toBe(second.word);
+ });
+ it('preserves distinct meanings of the same source text and ignores an exact repeat',()=>{
+  const first=upsertLiveTranslation([],'light','نور',null);
+  const second=upsertLiveTranslation(first.words,'light','سبک',first.word);
+  expect(second.words.map(w=>w.fa)).toEqual(['نور','سبک']);
+  expect(upsertLiveTranslation(second.words,'light','نور',second.word).words).toBe(second.words);
  });
  it('never overwrites a memorized translation or adds exact duplicates',()=>{
   const first=upsertLiveTranslation([],'Apple','سیب',null,true);
