@@ -2060,10 +2060,56 @@ html[data-theme=dark] .wf-launch img{filter:invert(1)}
 .wf-library-panel .wf-entry-persian>.wf-pronounce:is(:hover,[data-phase=playing],[data-phase=loading]){color:var(--accent);background:transparent}
 @media(pointer:coarse){.wf-library-panel .wf-entry-persian>.wf-pronounce{min-height:44px;height:44px}}
 
-/* Settings cards are intrinsic-height, never clipped by workspace resizing or
-   asynchronous sync status updates. Only the containing page scrolls. */
-.wf-page.wf-settings-page,.wf-signed-in .wf-page.wf-settings-page{align-content:start;overflow-y:auto;overflow-x:hidden}
-.wf-settings-page>.wf-settings-grid{flex:none;min-height:max-content}
-.wf-settings-page .wf-setting-card{height:auto;min-height:max-content;overflow:visible}
-.wf-settings-page .wf-setting-account>.wf-settings-security,.wf-settings-page .wf-setting-account>.wf-setting-row{flex:none}
+/* Settings: the page owns scrolling, and every card participates in normal
+   flow. Size columns from the actual workspace (not the full browser width).
+   Never compress grid tracks to fit the viewport height. */
+.wf-page.wf-settings-page,.wf-signed-in .wf-page.wf-settings-page{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+ flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+ container-name:wf-settings;container-type:inline-size;
+}
+.wf-settings-page>.wf-settings-grid{
+ display:grid;flex:0 0 auto;width:100%;min-width:0;height:auto;min-height:0;
+ grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;
+ grid-auto-rows:max-content;align-content:start;align-items:stretch;gap:16px;
+}
+.wf-settings-page .wf-settings-grid>.wf-setting-card{
+ position:relative;display:flex;flex-direction:column;height:auto;min-height:0;
+ max-height:none;min-width:0;max-width:100%;margin:0;overflow:visible;
+}
+.wf-settings-page .wf-settings-grid .wf-setting-head,
+.wf-settings-page .wf-settings-grid .wf-setting-row,
+.wf-settings-page .wf-settings-grid .wf-settings-security{flex:0 0 auto}
+.wf-settings-page .wf-settings-grid .wf-setting-account{grid-column:1/-1}
 .wf-settings-page .wf-settings-security>.wf-setting-row{display:grid;visibility:visible;opacity:1}
+.wf-settings-page .wf-setting-copy{min-width:0;overflow-wrap:anywhere}
+.wf-settings-page .wf-settings-grid .wf-setting-action{max-width:100%;white-space:normal}
+@media(max-width:1100px){
+ .wf-settings-page>.wf-settings-grid{display:flex;flex-direction:column;gap:14px}
+ .wf-settings-page .wf-settings-grid>.wf-setting-card{flex:0 0 auto;width:100%;min-height:0}
+}
+@container wf-settings (max-width:850px){
+ .wf-settings-page>.wf-settings-grid{display:flex;flex-direction:column;gap:14px}
+ .wf-settings-page .wf-settings-grid>.wf-setting-card{flex:0 0 auto;width:100%;min-height:0}
+}
+@container wf-settings (max-width:520px){
+ .wf-settings-page .wf-settings-grid .wf-account-email>.wf-setting-copy{
+  display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+ }
+ .wf-settings-page .wf-settings-grid .wf-account-email>.wf-setting-copy>small{
+  text-align:start;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+}
+@container wf-settings (max-width:365px){
+ .wf-settings-page .wf-settings-grid .wf-setting-row:has(>.wf-theme-compact),
+ .wf-settings-page .wf-settings-grid .wf-setting-row.wf-color-row{
+  grid-template-columns:var(--settings-icon-column) minmax(0,1fr);row-gap:6px;
+ }
+ .wf-settings-page .wf-settings-grid .wf-setting-row>.wf-theme-compact,
+ .wf-settings-page .wf-settings-grid .wf-color-row>.wf-color-options{
+  grid-column:2/-1;width:min(100%,var(--settings-preference-width,160px));justify-self:end;
+ }
+}
+@media(max-width:760px){
+ .wf-settings-page>.wf-settings-grid{gap:12px}
+}
