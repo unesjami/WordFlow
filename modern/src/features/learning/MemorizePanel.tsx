@@ -10,6 +10,8 @@ import {readLesson,saveLesson,type LessonCheckpoint,type LessonPhase} from './ch
 import {useLearnRecognition,matchedWordIndices,canAdvanceStudy,type StudyStep} from './learnRecognition';
 import {journeyStage,journeyStatus,canOpenJourneyStage,shouldAutoOpenJourney,canReplayJourneyStage,replayCheckpoint,journeyPercent,nextLearnPosition} from './journey';
 import './memorize-journey.css';
+import './exercise-flow.css';
+import {SpeechWave} from './SpeechWave';
 const lessonAudioOwner='wf-memo-lesson';
 function PathPercent({value,animate}:{value:number;animate:boolean}){
  const [shown,setShown]=useState(animate?Math.max(0,value-13):value);
@@ -175,7 +177,7 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
   transitionTimer.current=timer;
   return()=>{window.clearTimeout(timer);if(transitionTimer.current===timer)transitionTimer.current=undefined;};
  },[autoStage,stage,mapVisible,finished,sessionId]);
- const exerciseNames=['Multiple choice','English recall','Listening & dictation','Fill in the blank'];
+ const exerciseNames=['Multiple choice','English recall','Listening & speaking','Fill in the blank'];
  function completeExercise(right:number,total:number){if(replay){back();return;}stopSpeech();setExerciseScores(scores=>[...scores,{right,total}]);if(exerciseIndex+1>=guidedModes.length)setPhase('result');else setExerciseIndex(i=>i+1);revealNextStage(stage+1);}
  const exerciseRight=exerciseScores.reduce((n,s)=>n+s.right,0),exerciseTotal=exerciseScores.reduce((n,s)=>n+s.total,0);
  // Keep the original component mounted on its map while the separate
@@ -205,7 +207,8 @@ export function MemorizePanel({userId,words,readyCount,disabled,saveReview,onAct
     <div className="wf-memo-learn-sentence" data-active={studyStep==='sentence'}>{audioButton('sentence')}<LearnExample word={item} example={currentExample} loading={currentExampleLoading} active={studyStep==='sentence'} verified={studyStep==='complete'} heard={studyStep==='word'?'':mic.transcript}/></div>
    </div>
    <div className="wf-memo-repeat-controls" aria-live="polite">
-    {studyStep==='complete'||nextAllowed?<span className="wf-memo-speech-success"><Check size={23}/> Well done!</span>:spokenTarget&&mic.supported?<button type="button" className="wf-memo-repeat" data-phase={mic.phase} onClick={listenForRepeat}><Mic size={23}/><span>{mic.phase==='starting'?'Starting…':mic.phase==='listening'?'Listening…':mic.phase==='retry'||mic.phase==='unavailable'?'Try again':'Speak'}</span></button>:null}
+    {studyStep==='complete'||nextAllowed?<span className="wf-memo-speech-success"><Check size={23}/> Well done!</span>:spokenTarget&&mic.supported?<button type="button" className="wf-memo-repeat" data-phase={mic.phase} onClick={listenForRepeat}>{mic.phase==='listening'?<SpeechWave/>:<Mic size={23}/>}<span>{mic.phase==='starting'?'Starting…':mic.phase==='listening'?'Listening…':mic.phase==='retry'||mic.phase==='unavailable'?'Try again':'Speak'}</span></button>:null}
+    {studyStep!=='complete'&&(!mic.supported||mic.phase==='unavailable')&&<p className="wf-exercise-hint">Speech recognition unavailable. Check microphone permissions or skip this step.</p>}
    </div>
   </div>
   <div className="wf-memo-session-actions wf-memo-learn-actions">{index>0&&<button type="button" className="wf-memo-text-button wf-memo-previous" onClick={previousStudy}><ArrowLeft size={16}/>Previous</button>}<div className="wf-memo-learn-next"><button type="button" className="wf-memo-text-button" onClick={()=>nextStudy(true)}>Skip</button><button type="button" className="wf-memo-primary" disabled={!nextAllowed} onClick={()=>nextStudy()}>{index+1===queue.length?'Recall':'Next'}<ArrowRight size={18}/></button></div></div>

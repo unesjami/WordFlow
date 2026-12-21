@@ -5,7 +5,7 @@ export type LessonPhase='plan'|'study'|'recall'|'exercise'|'result';
 export type Score={right:number;total:number};
 type PendingReview={known:boolean;review:Review};
 export type LessonCheckpoint={id:string;phase:Exclude<LessonPhase,'plan'>;queue:Word[];index:number;answer:string;revealed:boolean;reverse:boolean;remembered:number;missed:number;exerciseIndex:number;exerciseScores:Score[];lastFeedback:'remembered'|'review'|null;pending?:PendingReview;studyStep?:StudyStep;mapVisible?:boolean;finished?:boolean;learnSkipped?:boolean};
-export type ExerciseCheckpoint={mode:Mode;queue:Word[];index:number;right:number;answer:string;feedback:boolean|null;options:string[]};
+export type ExerciseCheckpoint={mode:Mode;queue:Word[];index:number;right:number;answer:string;feedback:boolean|null;options:string[];speaking?:'prompt'|'passed';speechTarget?:string};
 export const lessonKey=(userId:string)=>'wf-memorize-session:'+userId;
 export const exerciseKey=(userId:string)=>'wf-memorize-exercise:'+userId;
 export const wordIdentity=(word:Word)=>JSON.stringify([word.timestamp,word.en,word.fa]);
@@ -57,7 +57,14 @@ export function decodeExercise(raw:string|null,id:string,stage:number,mode:Mode,
   if(!queue||!integer(value.index,0,queue.length)||!integer(value.right,0,queue.length)||typeof value.answer!=='string'||!(value.feedback===null||typeof value.feedback==='boolean')||!Array.isArray(value.options)||!value.options.every(option=>typeof option==='string'))return null;
   if(value.index===queue.length&&value.feedback!==null)return null;
   if(mode==='choice'&&value.index<queue.length&&!value.options.includes(queue[value.index].fa))return null;
-  return {mode,queue,index:value.index,right:value.right,answer:value.answer,feedback:value.feedback,options:value.options};
+  const state:ExerciseCheckpoint={mode,queue,index:value.index,right:value.right,answer:value.answer,feedback:value.feedback,options:value.options};
+  // Optional substep; older checkpoints retain the original dictation flow.
+  if(mode==='listen'&&value.index<queue.length&&typeof value.feedback==='boolean'&&(value.speaking==='prompt'||value.speaking==='passed')){
+   state.speaking=value.speaking;
+   if(typeof value.speechTarget==='string'&&value.speechTarget.length<=1000)state.speechTarget=value.speechTarget;
+   if(state.speaking==='passed'&&!state.speechTarget?.trim())state.speaking='prompt';
+  }
+  return state;
  }catch{return null;}
 }
 export function readExercise(userId:string,id:string,stage:number,mode:Mode,words:readonly Word[]){try{return decodeExercise(localStorage.getItem(exerciseKey(userId)),id,stage,mode,words);}catch{return null;}}
