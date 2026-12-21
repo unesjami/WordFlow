@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {spokenMatch,passesSpeech,matchedWordIndices,bestTranscript,canAdvanceStudy} from './learnRecognition';
+import {spokenMatch,passesSpeech,passesExerciseSpeech,matchedWordIndices,bestTranscript,canAdvanceStudy} from './learnRecognition';
 describe('Listen and repeat transcript matching',()=>{
  it('requires exact word recognition and ignores case and punctuation',()=>{expect(passesSpeech('word','You','you!')).toBe(true);expect(passesSpeech('word','you','young')).toBe(false);});
  it('accepts more than 50 percent sentence word accuracy',()=>{expect(passesSpeech('sentence','You are my friend','You are my')).toBe(true);expect(passesSpeech('sentence','You are my friend','You are')).toBe(false);});
@@ -16,3 +16,5 @@ describe('live recognition feedback and progression',()=>{
 });
 
 it('accepts six of ten words but not exactly five',()=>{const s='one two three four five six seven eight nine ten';expect(passesSpeech('sentence',s,'one two three four five six')).toBe(true);expect(passesSpeech('sentence',s,'one two three four five')).toBe(false);});
+
+it('requires at least 80 percent sentence match in speaking exercises, without changing Learn',()=>{const sentence='I practice English every day.';expect(passesExerciseSpeech('sentence',sentence,'I practice English')).toBe(false);expect(passesExerciseSpeech('sentence',sentence,'I practice English every')).toBe(true);expect(passesExerciseSpeech('sentence',sentence,'I practice English every day')).toBe(true);expect(passesSpeech('sentence',sentence,'I practice English')).toBe(true);});

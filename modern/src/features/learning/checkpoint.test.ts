@@ -23,3 +23,11 @@ it('restores the verified word and sentence stage without restarting the word',(
 
 it('preserves the roadmap and finished state without discarding the lesson',()=>{const state={...base,phase:'result' as const,mapVisible:true,finished:true,learnSkipped:true};expect(decodeLesson(encodeLesson(state),[one,two])).toEqual(state);});
 it('returns to the roadmap after recovering the final committed recall review',()=>{const review={count:1,correct:1,due:1000,interval:2};const state=decodeLesson(encodeLesson({...base,phase:'recall',mapVisible:false,pending:{known:true,review}}),[{...one,review},two])!;expect(state.phase).toBe('exercise');expect(state.mapVisible).toBe(true);});
+
+describe('Speaking exercise checkpoints',()=>{
+ const dictation:ExerciseCheckpoint={mode:'listen',queue:[one,two],index:0,right:1,answer:'you',feedback:true,options:[]};
+ it('keeps older dictation checkpoints compatible',()=>expect(decodeExercise(encodeExercise('lesson',2,dictation),'lesson',2,'listen',[one,two])).toEqual(dictation));
+ it('restores the exact speaking prompt and successful speech after reload',()=>{for(const speaking of ['prompt','passed'] as const){const state={...dictation,speaking,speechTarget:'You are my friend.'};expect(decodeExercise(encodeExercise('lesson',2,state),'lesson',2,'listen',[one,two])).toEqual(state);}});
+ it('ignores speaking state before dictation is checked',()=>{const unfinished:ExerciseCheckpoint={...dictation,feedback:null,right:0,speaking:'passed',speechTarget:'You are my friend.'};expect(decodeExercise(encodeExercise('lesson',2,unfinished),'lesson',2,'listen',[one,two])?.speaking).toBeUndefined();});
+ it('never restores a passed speaking challenge without a target',()=>{const state:ExerciseCheckpoint={...dictation,speaking:'passed',speechTarget:''};expect(decodeExercise(encodeExercise('lesson',2,state),'lesson',2,'listen',[one,two])?.speaking).toBe('prompt');});
+});

@@ -1,0 +1,50 @@
+/* WordFlow exercise workspace: one prompt, one answer and one explicit action. */
+.wf-memo-exercise.wf-exercise-flow{--exercise-success:light-dark(#17664e,#85dbb1);--exercise-error:light-dark(#a5392e,#ffb4a9);display:flex;flex-direction:column;gap:14px;min-width:0}
+.wf-memo-exercise.wf-exercise-flow>*{margin:0;min-width:0}
+.wf-exercise-meta{display:grid;gap:6px}
+.wf-exercise-meta .wf-memo-progress{height:7px}
+.wf-exercise-meta>p{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.wf-exercise-main{display:grid;align-content:start;gap:12px;width:min(100%,600px);margin-inline:auto!important;padding-block:5px}
+.wf-exercise-instruction{font-size:clamp(17px,2vw,22px);font-weight:750;line-height:1.35;color:var(--ink);margin:0}
+.wf-exercise-prompt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:17px 18px;min-height:70px;border-radius:15px;background:var(--soft);border:1px solid var(--line);min-width:0}
+.wf-exercise-prompt>p{font-size:clamp(19px,2.8vw,28px);font-weight:700;line-height:1.5;margin:0;overflow-wrap:anywhere;min-width:0;flex:1 1 120px}
+.wf-exercise-prompt>small{display:block;width:100%;font-size:14px;color:var(--muted)}
+.wf-exercise-prompt[data-mode=listen]{justify-content:center;flex-direction:column;gap:8px;padding:16px;text-align:center}
+.wf-exercise-prompt[data-mode=listen]>span{font-size:13px;color:var(--muted)}
+.wf-exercise-prompt .wf-pronounce{flex:none;min-height:44px}
+.wf-exercise-options,.wf-exercise-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.wf-exercise-options>button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:var(--surface);color:var(--ink);font-weight:650;text-align:start;overflow-wrap:anywhere}
+.wf-exercise-options>button>span{min-width:0;overflow-wrap:anywhere}
+.wf-exercise-options>button>:is(i,svg){flex:none}
+.wf-exercise-options>button>i{width:16px;height:16px;border:1.5px solid var(--line);border-radius:50%;background:transparent}
+.wf-exercise-options>button[data-selected=true]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.wf-exercise-options>button[data-selected=true]>i{border:5px solid var(--accent)}
+.wf-exercise-options>button[data-result=correct]{border-color:var(--exercise-success);color:var(--exercise-success);background:color-mix(in srgb,var(--exercise-success) 9%,var(--surface));opacity:1;box-shadow:none}
+.wf-exercise-options>button[data-result=incorrect]{border-color:var(--exercise-error);color:var(--exercise-error);background:color-mix(in srgb,var(--exercise-error) 8%,var(--surface));opacity:1;box-shadow:none}
+.wf-exercise-typing{display:grid;gap:6px}
+.wf-exercise-typing>label{font-size:13px;font-weight:650;color:var(--muted)}
+.wf-exercise-typing>input{width:100%;min-height:50px;border:1px solid var(--line);padding:12px 14px;border-radius:12px;font-size:16px}
+.wf-exercise-typing>input:disabled{opacity:.85}
+.wf-memo-exercise.wf-exercise-flow>.wf-exercise-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.wf-exercise-footer[data-state=correct]{background:color-mix(in srgb,var(--exercise-success) 9%,var(--surface));border-color:color-mix(in srgb,var(--exercise-success) 36%,var(--line));color:var(--exercise-success)}
+.wf-exercise-footer[data-state=incorrect]{background:color-mix(in srgb,var(--exercise-error) 8%,var(--surface));border-color:color-mix(in srgb,var(--exercise-error) 36%,var(--line));color:var(--exercise-error)}
+.wf-exercise-result{display:flex;align-items:center;gap:10px;flex:1 1 200px;min-width:0}
+.wf-exercise-result>svg{flex:none}
+.wf-exercise-result>div{min-width:0}
+.wf-exercise-result strong{font-size:16px;line-height:1.35}
+.wf-exercise-result p{font-size:13px;margin:3px 0 0;overflow-wrap:anywhere}
+.wf-exercise-footer>.wf-memo-primary{min-height:44px;min-width:130px;display:flex;justify-content:center;gap:9px;align-items:center}
+.wf-exercise-speech-prompt{flex-wrap:nowrap;justify-content:flex-start}
+.wf-exercise-speech-prompt>p{font-size:clamp(17px,2.4vw,24px);font-weight:650}
+.wf-exercise-speech-prompt [data-spoken=true]{color:var(--exercise-success);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--exercise-success) 45%,transparent);text-underline-offset:4px}
+.wf-exercise-audio-disabled{display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--muted)}
+.wf-exercise-record{display:flex;justify-content:center;align-items:center;gap:12px;min-height:66px;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:15px;background:var(--surface);color:var(--accent);font-weight:700;font-size:14px}
+.wf-exercise-record[data-phase=starting],.wf-exercise-record[data-phase=listening]{border-color:var(--accent);background:var(--soft)}
+.wf-exercise-record[data-phase=passed]{opacity:1;color:var(--exercise-success);border-color:var(--exercise-success);background:color-mix(in srgb,var(--exercise-success) 8%,var(--surface))}
+.wf-exercise-wave{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:26px;color:var(--accent);flex:none}
+.wf-exercise-wave i{display:block;width:3px;border-radius:4px;background:currentColor;animation:wf-exercise-listening .65s ease-in-out infinite alternate;transform-origin:center}
+@keyframes wf-exercise-listening{from{transform:scaleY(.35)}to{transform:scaleY(1.08)}}
+.wf-exercise-transcript,.wf-exercise-hint{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere;margin:0}
+.wf-exercise-transcript>span{color:var(--ink)}
+@media(max-width:540px){.wf-exercise-options,.wf-exercise-menu{grid-template-columns:1fr}.wf-exercise-main{gap:9px;padding-block:0}.wf-exercise-prompt{padding:12px;min-height:56px}.wf-exercise-options>button{min-height:44px}.wf-exercise-footer>.wf-memo-primary{width:100%}.wf-exercise-record{gap:7px;font-size:13px;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.wf-exercise-wave i{animation:none}}

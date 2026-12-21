@@ -38,6 +38,9 @@ export function bestTranscript(results:ArrayLike<Result>,step:'word'|'sentence',
  const candidates=rows.length===1?[primary,...Array.from(rows[0]).map(option=>option?.transcript??'')]:[primary];
  return candidates.reduce((best,next)=>{const rank=(text:string)=>Number(passesSpeech(step,expected,text))*2+spokenMatch(expected,text);return rank(next)>rank(best)?next:best;},primary);
 }
+export function passesExerciseSpeech(step:'word'|'sentence',expected:string,actual:string,minimumSentenceMatch=.8){
+ return passesSpeech(step,expected,actual)&&(step!=='sentence'||spokenMatch(expected,actual)>=minimumSentenceMatch);
+}
 export function canAdvanceStudy(step:StudyStep,hasExample:boolean,loading:boolean){return step==='complete'||(step==='sentence'&&!hasExample&&!loading);}
 
 export type MicPhase='idle'|'starting'|'listening'|'retry'|'unavailable';
@@ -48,14 +51,15 @@ export function useLearnRecognition(){
  function cancel(){const old=active.current;active.current=null;old?.dispose();setPhase('idle');setTranscript('');}
  function stop(){active.current?.stop();}
  useEffect(()=>()=>{const old=active.current;active.current=null;old?.dispose();},[]);
- function start(step:'word'|'sentence',expected:string,onPass:()=>void){
+ function start(step:'word'|'sentence',expected:string,onPass:()=>void,minimumSentenceMatch?:number){
   cancel();const Ctor=browserRecognition();if(!Ctor){setPhase('unavailable');return;}
   let rec:Recognition;try{rec=new Ctor();}catch{setPhase('unavailable');return;}
   let deadline:ReturnType<typeof setTimeout>|undefined,ending:ReturnType<typeof setTimeout>|undefined,quiet:ReturnType<typeof setTimeout>|undefined;
   let finalText='',lastText='',stopping=false;
   const current=()=>active.current===session;
   const finish=(status:MicPhase,pass=false)=>{if(!current())return;active.current=null;session.dispose();setPhase(status);if(pass)onPass();};
-  const settle=()=>{const pass=passesSpeech(step,expected,finalText||lastText);finish(pass?'idle':'retry',pass);};
+  const accepted=(text:string)=>minimumSentenceMatch===undefined?passesSpeech(step,expected,text):passesExerciseSpeech(step,expected,text,minimumSentenceMatch);
+  const settle=()=>{const pass=accepted(minimumSentenceMatch===undefined?finalText||lastText:finalText);finish(pass?'idle':'retry',pass);};
   function requestStop(){
    if(!current()||stopping)return;stopping=true;clearTimeout(deadline);clearTimeout(quiet);
    // Allow the engine to deliver its final result before closing.
@@ -69,7 +73,7 @@ export function useLearnRecognition(){
    const nextText=bestTranscript(e.results,step,expected);finalText=bestTranscript(e.results,step,expected,true);
    if(nextText&&nextText!==lastText){clearTimeout(quiet);quiet=setTimeout(requestStop,1100);}
    lastText=nextText;setTranscript(lastText);
-   if(passesSpeech(step,expected,finalText)){finish('idle',true);return;}
+   if(accepted(finalText)){finish('idle',true);return;}
   };
   rec.onspeechend=()=>requestStop();
   rec.onend=settle;
